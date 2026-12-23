@@ -58,8 +58,9 @@ ok(new web3.PublicKey(F.TAG).toBase58() === F.TAG, 'tag is a valid key');
 const ref = (await web3.PublicKey.createWithSeed(new web3.PublicKey(F.SYSTEM), 'mine:proofs', new web3.PublicKey(F.MEMO))).toBase58();
 ok(ref === F.TAG, 'tag equals web3.js createWithSeed');
 // retarget and plan
-ok(F.retarget(28, 30000) === 28 && F.retarget(28, 120000) === 30 && F.retarget(28, 0) === 26 && F.retarget(40, 1e9) === 40 && F.retarget(28, 1e9) === 31, 'retarget');
-ok(F.difficultyFor(10, [{ e: 8, next: 30 }, { e: 9, next: 27 }, { e: 10, next: 33 }]) === 27 && F.difficultyFor(5, []) === 28, 'difficultyFor');
+ok(F.retarget(28, 1500) === 28 && F.retarget(28, 6000) === 30 && F.retarget(28, 0) === 26 && F.retarget(40, 1e9) === 40 && F.retarget(28, 1e9) === 31 && F.retarget(29, 375) === 27, 'retarget toward 1,500 proofs a round');
+ok(F.difficultyFor(10, [{ e: 8, next: 30 }, { e: 9, next: 27 }, { e: 10, next: 33 }]) === 30 && F.difficultyFor(5, []) === 28, 'difficultyFor: the seal two rounds back');
+ok(F.difficultyFor(10, [{ e: 7, next: 29, t: 1 }, { e: 8, next: 30, t: F.epochStart(10) + 5 }]) === 29, 'difficultyFor: a seal written after the round began does not count');
 const pl = F.plan([{ payout: 'a', points: 6 }, { payout: 'b', points: 3 }, { payout: 'c', points: 1 }], 1000n, 150n);
 ok(pl.pays.length === 2 && pl.pays[0].amount === 666n && pl.pays[1].amount === 333n, 'plan drops dust and re-splits ' + JSON.stringify(pl.pays.map(p => String(p.amount))));
 const seal = F.sealMemo(12, { proofs: 5, miners: 2, points: 9, pot: '1000', d: 28, next: 27, hash: 'ab'.repeat(32) });

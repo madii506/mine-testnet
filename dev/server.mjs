@@ -24,20 +24,20 @@ process.env.MINE_BROWSER_WS = '/ws/testnet';
 process.env.MINE_DIFFICULTY ||= '20';
 const testnet = cluster('testnet', { airdrop: process.env.MOCK_AIRDROP === '1', version: '3.1.4' });
 const mainnet = cluster('mainnet', { slot0: 389_000_000, heightLag: 22_000_000, version: '3.0.11' });
-// MOCK_KEEPER=1: a keeper key with SOL on the mainnet double and two past hours sealed by it
+// MOCK_KEEPER=1: a keeper key with SOL on the mainnet double, a $MINE mint, and the keeper's token account holding a pot.
+// /dev/keeper runs the REAL keeper (api/_keeper.js) once against the doubles; ?ahead=1 treats the current round as closed.
 let keeperKp = null;
 if (process.env.MOCK_KEEPER === '1') {
-  keeperKp = nacl.sign.keyPair(); process.env.MINE_KEEPER_PUB = F.b58encode(keeperKp.publicKey);
+  keeperKp = nacl.sign.keyPair();
+  process.env.MINE_KEEPER_PUB = F.b58encode(keeperKp.publicKey);
+  process.env.MINE_KEEPER_KEY = F.b58encode(keeperKp.secretKey);
   mainnet.fund(process.env.MINE_KEEPER_PUB, 1_234_000_000);
-}
-function mockSeals() {
-  if (!keeperKp) return;
-  const k = F.b58encode(keeperKp.publicKey), sign = m => nacl.sign.detached(m, keeperKp.secretKey), now = F.epochOf(Date.now() / 1000);
-  for (const [e, proofs, miners, points, pot] of [[now - 2, 18422, 311, 61207, '412000000000'], [now - 1, 27931, 402, 90118, '498000000000']]) {
-    const hash = crypto.createHash('sha256').update('board' + e).digest('hex');
-    mainnet.submit(F.proofTx(k, F.b58decode(mainnet.hashAt(mainnet.height())), F.sealMemo(e, { proofs, miners, points, pot, d: Number(process.env.MINE_DIFFICULTY), next: Number(process.env.MINE_DIFFICULTY), hash }), sign, F.PAYOUT_TAG));
-    for (let part = 1; part <= 3; part++) mainnet.submit(F.proofTx(k, F.b58decode(mainnet.hashAt(mainnet.height())), F.payoutMemo(e, part, 3, hash), sign, F.PAYOUT_TAG));
-  }
+  const mint = F.b58encode(crypto.randomBytes(32));
+  process.env.MINE_CA = mint;
+  mainnet.mints.set(mint, { decimals: 6, supply: '1000000000000000', program: F.TOKEN });
+  const { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } = await import('@solana/spl-token');
+  const { PublicKey } = await import('@solana/web3.js');
+  mainnet.tokens.set(getAssociatedTokenAddressSync(new PublicKey(mint), new PublicKey(process.env.MINE_KEEPER_PUB), true, TOKEN_PROGRAM_ID).toBase58(), 5_000_000_000_000n);
 }
 const { default: api } = await import('../api/mine.js');
 const CSP = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')).headers[0].headers[0].value;
@@ -71,11 +71,21 @@ const server = http.createServer(async (req, res) => {
   }
   if (u.pathname === '/dev/fund') { testnet.fund(u.searchParams.get('a'), Math.round(Number(u.searchParams.get('sol') || 1) * 1e9)); res.end('{"ok":true}'); return; }
   if (u.pathname === '/dev/seed') { const r = seed(Number(u.searchParams.get('n') || 30)); res.end(JSON.stringify(r)); return; }
+  if (u.pathname === '/dev/tokens') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(Object.fromEntries([...mainnet.tokens].map(([a, v]) => [a, v.toString()])))); return; }
+  if (u.pathname === '/dev/keeper') {
+    const { runKeeper } = await import('../api/_keeper.js');
+    const ahead = Number(u.searchParams.get('ahead') || 0), times = Math.max(1, Number(u.searchParams.get('runs') || 1));
+    const env = { ...process.env, DRY: u.searchParams.get('dry') === '1' ? '1' : '0', MINE_GRACE_SECONDS: '1', MINE_RESUME_AFTER: u.searchParams.get('resume') || '600' };
+    const at = u.searchParams.has('e') ? F.epochStart(Number(u.searchParams.get('e')) + 1) + 2 : Date.now() / 1000 + ahead * F.EPOCH + 2;   // ?e=N: run as if round N just closed
+    const out = await Promise.all(Array.from({ length: times }, () => runKeeper({ env, now: at, wait: false, log: () => {} })));
+    res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(times > 1 ? out : out[0])); return;
+  }
   res.setHeader('Content-Security-Policy', CSP);
   if (u.pathname === '/api/mine') {
     req.query = Object.fromEntries(u.searchParams);
     await api(req, res); return;
   }
+  if (u.pathname === '/api/keeper') { const { default: k } = await import('../api/keeper.js'); await k(req, res); return; }
   let p = decodeURIComponent(u.pathname);
   if (p === '/') p = '/index.html';
   if (!path.extname(p) && fs.existsSync(path.join(ROOT, p + '.html'))) p += '.html';
@@ -107,4 +117,4 @@ wss.on('connection', ws => {
   testnet.onBalance((addr, lamports) => { for (const [id, sub] of subs) if (sub.kind === 'account' && sub.address === addr) ws.send(JSON.stringify({ jsonrpc: '2.0', method: 'accountNotification', params: { result: { context: { slot: testnet.slot() }, value: { lamports, owner: '11111111111111111111111111111111', data: ['', 'base64'], executable: false, rentEpoch: 0 } }, subscription: id } })); });
   ws.on('close', () => clearInterval(tick));
 });
-server.listen(PORT, () => { console.log('MINE dev on', PORT, 'difficulty', process.env.MINE_DIFFICULTY, keeperKp ? 'mock keeper ' + process.env.MINE_KEEPER_PUB : ''); setTimeout(mockSeals, 1200); });
+server.listen(PORT, () => { console.log('MINE dev on', PORT, 'difficulty', process.env.MINE_DIFFICULTY, keeperKp ? 'mock keeper ' + process.env.MINE_KEEPER_PUB : ''); });

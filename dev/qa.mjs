@@ -39,7 +39,8 @@ for (const [w, h] of [[1400, 900], [390, 844]]) {
   const text = await page.evaluate(() => document.body.innerText);
   bad(!/\b(demo|preview)\b/i.test(text), 'no demo/preview words');
   bad(!/\b(genuinely|honestly|straightforward)\b/i.test(text), 'no banned adverbs');
-  bad(/The token is not live yet/.test(text), 'honest token state');
+  const CF = await (await fetch(B + '/api/mine?a=cfg')).json();
+  bad(CF.ca ? text.includes(CF.ca) : /The token is not live yet/.test(text), 'honest token state');
   const LG = await (await fetch(B + '/api/mine?a=ledger')).json();
   bad(LG.keeper ? (LG.seals.length ? (await page.$$('#ledger .lrow')).length >= LG.seals.length : /No seals yet/.test(text)) : /No payouts yet/.test(text), 'honest ledger state');
   bad(/not affiliated/i.test(await page.evaluate(() => document.querySelector('.faq').textContent)), 'non-affiliation line in the FAQ');
@@ -70,12 +71,13 @@ for (const [w, h] of [[1400, 900], [390, 844]]) {
     await page.click('#rebuild');
     await page.waitForFunction(() => /MATCH|DIFFERENT|could not|not found/.test(document.querySelector('#rebuildOut').textContent), null, { timeout: 60000 });
     bad(/MATCH/.test(await page.textContent('#rebuildOut')), 'browser rebuild matches the API board');
-    for (const a of ['cfg', 'net', 'feed', 'board', 'ledger', 'health', 'pot']) { const s = await page.evaluate(async a => (await fetch('/api/mine?a=' + a)).status, a); bad(s === 200, `api ${a} 200 (${s})`); }
+    for (const a of ['cfg', 'net', 'feed', 'board', 'rounds', 'ledger', 'health', 'pot']) { const s = await page.evaluate(async a => (await fetch('/api/mine?a=' + a)).status, a); bad(s === 200, `api ${a} 200 (${s})`); }
     const s = await page.evaluate(async () => (await fetch('/api/mine?a=proof&sig=abc')).status); bad(s === 400, 'bad sig 400');
     const d = await page.goto(B + '/docs', { waitUntil: 'networkidle' }); bad(d.status() === 200 && (await page.title()) === 'MINE — docs', 'docs 200');
     const dd = await page.evaluate(() => { const c = {}; document.querySelectorAll('[id]').forEach(e => { c[e.id] = (c[e.id] || 0) + 1; }); return Object.keys(c).filter(k => c[k] > 1); }); bad(dd.length === 0, 'docs no duplicate ids ' + dd);
     await page.keyboard.press('Control+k'); await page.waitForTimeout(300); bad((await page.$$('.pal-i')).length >= 20, 'docs palette lists the sections');
     const f = await page.goto(B + '/no-such-level'); bad(f.status() === 404, '404 status');
+    const kr = await fetch(B + '/api/keeper'); bad(kr.status === 200 || kr.status === 401 || kr.status === 503, `keeper route answers without running (${kr.status})`);
     for (const u of ['/manifest.webmanifest', '/robots.txt']) { const x = await fetch(B + u); bad(x.status === 200, `${u} 200`); }
   }
   // the inner pages
@@ -92,8 +94,8 @@ for (const [w, h] of [[1400, 900], [390, 844]]) {
     const iv = await q.$$eval('input:not([type=range])', els => els.map(e => e.value));
     bad(iv.every(v => v === ''), `${path} no pre-filled inputs`);
     if (check === 'proof') { await q.waitForSelector('.vbox.ok', { timeout: 15000 }).catch(() => {}); bad((await q.$$('.vbox.ok')).length === 2, `${path} both verdicts valid`); }
-    if (check === 'miner') { await q.waitForSelector('#hours .tr2:not(.th)', { timeout: 15000 }).catch(() => {}); bad((await q.$$('#hours .tr2:not(.th)')).length === 4, `${path} four hours`); }
-    if (check === 'stats') { await q.waitForSelector('#topMiners .tr2:not(.th)', { timeout: 15000 }).catch(() => {}); bad((await q.$$('#pm i')).length === 240, `${path} 240 minute bars`); }
+    if (check === 'miner') { await q.waitForSelector('#hours .tr2:not(.th)', { timeout: 15000 }).catch(() => {}); bad((await q.$$('#hours .tr2:not(.th)')).length >= 1 && (await q.$$('#bars .bar')).length === 20, `${path} rounds and twenty bars`); }
+    if (check === 'stats') { await q.waitForSelector('#topMiners .tr2:not(.th)', { timeout: 15000 }).catch(() => {}); bad((await q.$$('#pm i')).length === 60 && (await q.$$('#hours .tr2:not(.th)')).length === 20, `${path} 60 minute bars, 20 rounds`); }
     if (check === 'status') { await q.waitForFunction(() => !/Probing/.test(document.querySelector('#overall').textContent), null, { timeout: 15000 }).catch(() => {}); bad(/operational/.test(await q.textContent('#overall')), `${path} all operational`); }
     await q.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise(r => setTimeout(r, 70)); } });
     await q.waitForTimeout(900);
