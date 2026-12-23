@@ -326,11 +326,8 @@ function minerUI() {
   const keyView = () => {
     if (!m.hasKey()) return;
     if (S.live) S.live.watch(m.address);
-    $('#keyAddr').textContent = m.address; $('#keyCopy').classList.remove('hide');
-    const l = $('#keyLink'); l.href = explorerAddr(m.address, 'testnet'); l.classList.remove('hide');
   };
   keyView();
-  $('#keyCopy').addEventListener('click', () => copy(m.address, 'Testnet key address copied'));
   $('#fundCopy').addEventListener('click', () => copy(m.address, 'Testnet key address copied'));
   drill.addEventListener('click', async () => {
     if (m.running) { m.stop(); return; }
@@ -352,12 +349,10 @@ function minerUI() {
     if (s === 'funding') setStatus('Checking the testnet key’s balance…');
     if (s === 'needfunds') { $('#fundAddr').textContent = m.address; setStatus('Waiting for testnet SOL.', 'warn'); }
     if (s === 'mining') setStatus(`Mining at difficulty ${m.D} on ${m.threads} thread${m.threads > 1 ? 's' : ''}.`, 'ok');
-    if (s === 'idle') { setStatus(m.total ? `Stopped after ${fmt(m.total)} tries.` : ''); $('#gRate').innerHTML = '—'; $('#lanes').innerHTML = ''; }
+    if (s === 'idle') { setStatus(m.total ? `Stopped after ${fmt(m.total)} tries.` : ''); $('#gRate').innerHTML = '—'; }
   });
   m.addEventListener('log', e => { if (m.state !== 'mining' || e.detail.kind !== 'info') setStatus(e.detail.text, e.detail.kind === 'warn' ? 'warn' : e.detail.kind === 'ok' ? 'ok' : ''); });
-  m.addEventListener('balance', e => { $('#keyBal').textContent = `${(e.detail / 1e9).toFixed(4)} testnet SOL`; });
-  m.addEventListener('challenge', e => { S.chal = e.detail.blockhash; $('#sChal').textContent = e.detail.blockhash; $('#capHash').textContent = e.detail.blockhash; });
-  m.addEventListener('best', e => { $('#sBest').innerHTML = zeroHex(e.detail.hash, e.detail.z); bitsView(e.detail.hash, e.detail.z, m.D); zmeterView(e.detail.z, m.D); });
+  m.addEventListener('challenge', e => { S.chal = e.detail.blockhash; $('#capHash').textContent = e.detail.blockhash; });
   // engines
   const cpuChip = $('#engCpu'), gpuChip = $('#engGpu');
   $('b', cpuChip).textContent = simdSupported() ? 'SIMD ×4 ready' : 'JavaScript';
@@ -372,7 +367,6 @@ function minerUI() {
   };
   m.addEventListener('engine', engView); engView();
   gpuChip.addEventListener('click', () => { m.setGpu(!m.gpuOn); engView(); });
-  zmeterView(0, m.D);
   const list = $('#proofList'), rows = new Map();
   const LIFE = 'mine:proofs';
   const life = (() => { try { return JSON.parse(localStorage.getItem(LIFE) || '[]'); } catch { return []; } })();
@@ -412,14 +406,8 @@ function minerUI() {
     if (running) {
       const rg = m.rate('gpu'), rc = m.rate('cpu');
       $('#gRate').innerHTML = fmtRate(r) + (rg ? `<em class="split">CPU ${fmtRate(rc).replace(/<\/?small>/g, ' ')}· GPU ${fmtRate(rg).replace(/<\/?small>/g, ' ')}</em>` : '');
-      $('#sNonce').textContent = `0x${(m.nonceHi >>> 0).toString(16).padStart(8, '0')} ${(m.nonce >>> 0).toString(16).padStart(8, '0')}`;
-      const lr = m.laneRates(), mx = Math.max(1, ...lr.map(x => x.rate)), lanes = $('#lanes');
-      if (lanes.childElementCount !== lr.length) lanes.innerHTML = lr.map(x => `<div class="lane${x.k === 'gpu' ? ' gpu' : ''}"><span>${x.k === 'gpu' ? 'GPU' : 'T' + (x.k + 1)}</span><i><em></em></i><b></b></div>`).join('');
-      [...lanes.children].forEach((el, i) => { const x = lr[i]; if (!x) return; $('em', el).style.width = `${(x.rate / mx) * 100}%`; $('b', el).textContent = fmtRate(x.rate).replace(/<\/?small>/g, ' '); });
       $('#gTries').textContent = big(m.total);
       $('#gBest').textContent = m.best ? `${m.best} bits` : '—';
-      $('#sHash').innerHTML = m.lastHash ? zeroHex(m.lastHash, 0) : '—';
-      const j = m.jobs.get(m.job); if (j) $('#sAge').style.width = `${Math.min(100, ((Date.now() - j.t) / 30000) * 100)}%`;
       $('#gEta').textContent = r ? fmtDur(2 ** m.D / r) : '—';
       $('#capRate').textContent = r ? `${fmtRate(r).replace(/<\/?small>/g, ' ')}in this browser right now.` : 'Millions of SHA-256 a second.';
     }
@@ -496,23 +484,6 @@ function hashRain(cv, m) {
   })(0);
 }
 
-// ---------------------------------------------------------------- the 256 bits of the best hash, and the zero-bit meter
-function bitsView(hash, z, D) {
-  const cv = $('#bits'), x = cv.getContext('2d'), n = 16, c = cv.width / n;
-  x.clearRect(0, 0, cv.width, cv.height);
-  for (let i = 0; i < 256; i++) {
-    const bit = (parseInt(hash[i >> 2], 16) >> (3 - (i & 3))) & 1, X = (i % n) * c, Y = Math.floor(i / n) * c;
-    x.fillStyle = i < z ? (i < D ? '#14F195' : '#19D4C0') : bit ? 'rgba(246,243,255,.82)' : 'rgba(246,243,255,.12)';
-    x.fillRect(X + 1, Y + 1, c - 2, c - 2);
-  }
-}
-function zmeterView(z, D) {
-  const el = $('#zmeter'), n = D + 6;
-  if (el.childElementCount !== n) el.innerHTML = Array.from({ length: n }, () => '<i></i>').join('');
-  [...el.children].forEach((i, k) => { i.className = (k < z ? (z >= D ? 'hit' : 'on') : '') + (k === D - 1 ? ' need' : ''); });
-  el.title = `best ${z} of ${D} zero bits`;
-}
-
 // ---------------------------------------------------------------- live: testnet's slots and MINE's proofs over websockets
 function liveUI() {
   const raw = (S.cfg && S.cfg.ws) || F.TESTNET.replace(/^http/, 'ws');
@@ -535,7 +506,7 @@ function liveUI() {
     $('#chainState').textContent = on ? 'TESTNET · LIVE SLOTS' : L.state === 'offline' ? 'TESTNET STREAM OFFLINE · RETRYING' : 'CONNECTING TO TESTNET';
   };
   L.addEventListener('state', view); view();
-  L.addEventListener('account', e => { if (S.miner && e.detail.address === S.miner.address) { S.miner.balance = e.detail.lamports; flash($('#keyBal'), `${(e.detail.lamports / 1e9).toFixed(6)} testnet SOL`); } });
+  L.addEventListener('account', e => { if (S.miner && e.detail.address === S.miner.address) { S.miner.balance = e.detail.lamports; } });
   if (S.miner && S.miner.hasKey()) L.watch(S.miner.address);
   setInterval(() => {
     const on = L.state === 'live';
@@ -889,7 +860,7 @@ function bridgePulse() {
 function commands() {
   const go = id => () => { const el = $(id); if (!el) return; if (S.lenis) S.lenis.scrollTo(el, { offset: -10, duration: 1.2 }); else el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); };
   const then = (id, fn) => () => { go(id)(); setTimeout(fn, reduce ? 50 : 900); };
-  const m = S.miner, sec = [['#ask', 'The story', 'toly asked for it'], ['#testnet', 'Testnet', 'the cluster, live numbers'], ['#live', 'Live', 'slots, leaders, proofs'], ['#proof', 'The proof', '72 bytes, the lab, 64 rounds'], ['#strike', 'The strike', 'one proof, start to payout'], ['#miner', 'The miner', 'start, threads, GPU'], ['#board', 'The board', 'this round and the three before'], ['#bridge', 'No bridge', 'the keeper, step by step'], ['#payouts', 'Payouts', 'seals, the pot, the plan'], ['#cost', 'Costs', 'lamports, bytes, tries'], ['#token', 'The token', 'the address, the pot'], ['#trust', 'What you trust', 'and where it would fail'], ['#faq', 'Questions', 'the bottom of the shaft']];
+  const m = S.miner, sec = [['#ask', 'The story', 'toly asked for it'], ['#testnet', 'Testnet', 'the cluster, live numbers'], ['#live', 'Live', 'slots, leaders, proofs'], ['#proof', 'The proof', '72 bytes, the lab, 64 rounds'], ['#strike', 'The strike', 'one proof, start to payout'], ['#miner', 'The miner', 'start, threads, GPU'], ['#board', 'The board', 'this round and the three before'], ['#bridge', 'No bridge', 'the keeper, step by step'], ['#payouts', 'Payouts', 'seals, the pot, the plan'], ['#receipts', 'Receipts', 'the first full run, on chain'], ['#cost', 'Costs', 'lamports, bytes, tries'], ['#token', 'The token', 'the address, the pot'], ['#trust', 'What you trust', 'and where it would fail'], ['#faq', 'Questions', 'the bottom of the shaft']];
   const out = sec.map(([id, label, hint], i) => ({ group: 'Go to', label, hint, run: go(id), order: i }));
   out.push({ group: 'Actions', label: m && m.running ? 'Stop mining' : 'Start mining', hint: m && F.isAddress(m.payout) ? `to ${short(m.payout)}` : 'needs a payout address', key: 'M', run: then('#miner', () => $('#drill').click()), order: 20 });
   if ('gpu' in navigator) out.push({ group: 'Actions', label: m && m.gpuOn ? 'Turn the GPU off' : 'Turn the GPU on', hint: 'WebGPU, self-tested', key: 'G', run: () => $('#engGpu').click(), order: 21 });
