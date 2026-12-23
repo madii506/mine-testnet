@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MINE — docs</title>
+<meta name="description" content="The MINE specification: the proof, the transaction, the board, the difficulty retarget, the keeper and the payout plan, byte by byte.">
+<meta name="theme-color" content="#2C1884">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/img/favicon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:title" content="MINE — docs">
+<meta property="og:image" content="/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/assets/css/mine.css">
+<link rel="stylesheet" href="/assets/css/docs.css">
+<script type="module" src="/assets/js/docs.js"></script>
+</head>
+<body class="docs">
+<div class="sky" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<header class="nav solid" id="top">
+  <span></span>
+  <nav aria-label="Site">
+    <a href="/#miner">Mine</a>
+    <a href="/#board">Board</a>
+    <a href="/#payouts">Payouts</a>
+    <a href="/stats">Stats</a>
+    <a href="/status">Status</a>
+    <a href="/docs" class="on">Docs</a>
+    <button class="kbtn" id="palBtn" type="button" aria-label="Search the docs"><kbd>⌘K</kbd><svg class="kico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </nav>
+  <span></span>
+</header>
+
+<div class="dgrid">
+  <aside class="dnav" aria-label="Docs sections">
+    <p class="dgroup">Start</p>
+    <a href="#overview">Overview</a>
+    <a href="#trust-first">The first question</a>
+    <p class="dgroup">Mining</p>
+    <a href="#proof">The proof</a>
+    <a href="#transaction">The transaction</a>
+    <a href="#addresses">The two tags</a>
+    <a href="#miner">Write your own miner</a>
+    <a href="#engines">Engines: SIMD and GPU</a>
+    <a href="#cli">The command-line miner</a>
+    <p class="dgroup">Scoring</p>
+    <a href="#board">The board</a>
+    <a href="#difficulty">Difficulty</a>
+    <p class="dgroup">Payouts</p>
+    <a href="#keeper">The keeper</a>
+    <a href="#plan">The payout plan</a>
+    <a href="#memos">Mainnet memos</a>
+    <p class="dgroup">Checking</p>
+    <a href="#live">Live data</a>
+    <a href="#health">Testnet health</a>
+    <a href="#browser">Check it in your browser</a>
+    <a href="#pages">The pages</a>
+    <p class="dgroup">Reference</p>
+    <a href="#api">API</a>
+    <a href="#costs">Costs</a>
+    <a href="#limits">Limits</a>
+  </aside>
+
+  <article class="doc">
+    <section id="overview">
+      <p class="eyebrow">01 / Overview</p>
+      <h1>MINE, byte by byte</h1>
+      <p class="meta"><span>16 min read</span> · <button type="button" class="copylink" data-href="#overview">Copy link ↗</button></p>
+      <p>MINE pays proof-of-work done on Solana's testnet with a token on Solana's mainnet. A miner hashes a live testnet blockhash together with its mainnet payout address. When a hash starts with enough zero bits, the miner sends one testnet transaction carrying the proof. Every UTC hour, a keeper reads those transactions, writes the hour's board to mainnet, and pays the hour's pot in $MINE by points.</p>
+      <p>Nothing here is a bridge. Testnet and mainnet never talk to each other. The connection is a board that anyone can rebuild from public testnet data, sealed on mainnet with its SHA-256.</p>
+      <table class="t">
+        <thead><tr><th>If you want to…</th><th>Read</th></tr></thead>
+        <tbody>
+          <tr><td>Mine from the browser</td><td><a href="/#miner">The miner on the main page</a></td></tr>
+          <tr><td>Write a faster miner</td><td><a href="#proof">The proof</a>, <a href="#transaction">The transaction</a>, <a href="#miner">Write your own miner</a></td></tr>
+          <tr><td>Mine on your GPU, or from a terminal</td><td><a href="#engines">Engines</a>, <a href="#cli">The command-line miner</a></td></tr>
+          <tr><td>Check the site against testnet</td><td><a href="#browser">Check it in your browser</a>, <a href="#live">Live data</a></td></tr>
+          <tr><td>Check what you are owed</td><td><a href="#board">The board</a>, <a href="#plan">The payout plan</a></td></tr>
+          <tr><td>Audit the keeper</td><td><a href="#keeper">The keeper</a>, <a href="#memos">Mainnet memos</a></td></tr>
+          <tr><td>Read the live data</td><td><a href="#api">API</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="trust-first">
+      <p class="eyebrow">02 / The first question</p>
+      <h2>Why should anyone trust the keeper?</h2>
+      <div class="note"><b>NOTE 1</b><p>You should not have to. The keeper is a script with a hot key, run every hour by GitHub Actions. It can stop, and it can be wrong. What it cannot do is hide either: the board it pays is rebuilt from public testnet transactions, its seal on mainnet carries that board's SHA-256 and the pot, and the payout plan is a deterministic function of those two. If any transfer differs from the plan, the difference is public and permanent.</p></div>
+      <p>The site runs no database. Every number on it is read from testnet or mainnet when you load it. The <a href="#api">API</a> is a thin reader in front of public RPCs, and its code ships with the site.</p>
+    </section>
+
+    <section id="proof">
+      <p class="eyebrow">03 / The proof</p>
+      <h2>72 bytes, one SHA-256</h2>
+      <pre class="code">preimage = challenge (32) ‖ payout (32) ‖ nonce (8)
+hash     = SHA-256(preimage)                      single SHA-256, not double
+z        = number of leading zero bits of hash    read from byte 0, most significant bit first
+valid    ⇔ z ≥ D                                  D is the hour's difficulty
+points   = 2 ^ min(z − D, 8)                      1, 2, 4 … 256</pre>
+      <table class="t">
+        <thead><tr><th>Field</th><th>Bytes</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>challenge</code></td><td>32</td><td>The 32 raw bytes of the <em>recent blockhash</em> that the proof transaction itself is built on (base58-decoded).</td></tr>
+          <tr><td><code>payout</code></td><td>32</td><td>The 32 raw bytes of the mainnet address to be paid (base58-decoded).</td></tr>
+          <tr><td><code>nonce</code></td><td>8</td><td>Any 8 bytes. The reference miner writes it as two little-endian u32 words: low word first.</td></tr>
+        </tbody>
+      </table>
+      <h3>Why the challenge cannot be mined in advance</h3>
+      <p>Solana produces a new blockhash every slot, about every 400 ms, and rejects a transaction whose recent blockhash is more than 150 blocks old. A proof is only valid inside a transaction built on the very blockhash it hashed, so a proof can only be found after its challenge exists and must land within about a minute of it.</p>
+      <h3>Why the payout is inside the hash</h3>
+      <p>The address is part of the preimage. Copy a proof to another address and the hash changes, almost surely losing its zero bits. Front-running a proof gains nothing.</p>
+      <h3>The midstate</h3>
+      <p>SHA-256 compresses 64-byte blocks. The first block (challenge ‖ payout) is fixed while the nonce rolls, so a miner compresses it once and keeps the eight-word state. Each try then costs one compression of the second block: the 8-byte nonce, the padding byte <code>0x80</code>, zeros, and the bit length 576 in the last eight bytes.</p>
+      <div class="note"><b>NOTE 2</b><p>A miner with z ≥ D may send as many proofs per challenge as it finds. Proofs are deduplicated by hash. Each costs its own testnet fee.</p></div>
+    </section>
+
+    <section id="transaction">
+      <p class="eyebrow">04 / The transaction</p>
+      <h2>One signer, two instructions</h2>
+      <p>A proof is a legacy Solana transaction signed by the miner's testnet key, which also pays the fee. It does nothing but exist.</p>
+      <table class="t">
+        <thead><tr><th>Part</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Header</td><td><code>01 00 02</code>: one required signature, no read-only signed accounts, two read-only unsigned accounts</td></tr>
+          <tr><td>Account keys</td><td><code>[0]</code> miner (signer, writable) · <code>[1]</code> MINE tag (writable) · <code>[2]</code> System program · <code>[3]</code> Memo program</td></tr>
+          <tr><td>Recent blockhash</td><td>the challenge</td></tr>
+          <tr><td>Instruction 1</td><td>program <code>[2]</code>, accounts <code>[0, 1]</code>, data <code>02000000 0000000000000000</code>: a System transfer of 0 lamports to the tag</td></tr>
+          <tr><td>Instruction 2</td><td>program <code>[3]</code>, no accounts, data = the memo text in UTF-8</td></tr>
+        </tbody>
+      </table>
+      <pre class="code">memo = "mine:1 " payout " " nonce " " z " " challenge
+       payout     base58 address (32–44 characters)
+       nonce      16 lowercase hex characters: the 8 nonce bytes in order
+       z          decimal, the claimed leading zero bits
+       challenge  base58 blockhash, the same one the transaction uses</pre>
+      <p>The memo repeats the challenge so the proof can be checked from the memo alone: RPC nodes return memos in <code>getSignaturesForAddress</code>, so the board does not need to fetch every transaction. Fetching a transaction confirms that the memo's challenge is the blockhash it really used. A memo whose claimed z differs from the real hash is rejected.</p>
+      <p>A full proof transaction is about 360 to 366 bytes of Solana's 1,232-byte limit, depending on how many characters the two base58 strings take. Its fee is the base fee: 5,000 lamports for one signature.</p>
+    </section>
+
+    <section id="addresses">
+      <p class="eyebrow">05 / The two tags</p>
+      <h2>Addresses nobody holds a key for</h2>
+      <p>Both tags are derived with Solana's <code>createWithSeed</code>: <code>sha256(base ‖ seed ‖ owner)</code>, with the System program as base and the Memo program as owner. Nobody can sign for them. Their only job is to be touched, so that any RPC can list everything that touched them.</p>
+      <table class="t">
+        <thead><tr><th>Tag</th><th>Seed</th><th>Cluster</th><th>Address</th></tr></thead>
+        <tbody>
+          <tr><td>Proofs</td><td><code>mine:proofs</code></td><td>testnet</td><td><code id="tagProofs">CDkeNCqve9wL7BoFnZaHGCWvd6BZ3ZUi2Ugro2CcPc2T</code></td></tr>
+          <tr><td>Payouts</td><td><code>mine:payouts</code></td><td>mainnet</td><td><code id="tagPayouts">G37vhdvQuYsGv74X7vT8jtZ3qS9HRrZzjCduQYmD3vXB</code></td></tr>
+        </tbody>
+      </table>
+      <p class="derive" id="derive">These are recomputed in your browser when this page loads.</p>
+    </section>
+
+    <section id="miner">
+      <p class="eyebrow">06 / Write your own miner</p>
+      <h2>Anything that hashes can mine</h2>
+      <p>The page miner is plain JavaScript in Web Workers, a few million tries a second per core. A GPU does hundreds or thousands of times more. The format is the whole interface: a proof from your own code counts exactly like a proof from the page.</p>
+      <pre class="code">loop:
+  bh, lastValid   = getLatestBlockhash("confirmed")          # testnet
+  mid             = sha256_compress(IV, bh ‖ payout)          # once per challenge
+  for nonce in your range:
+      h = sha256_compress(mid, nonce ‖ 0x80 ‖ 0… ‖ be64(576))
+      if leading_zero_bits(h) ≥ D:
+          memo = f"mine:1 {payout} {hex(nonce)} {z} {bh}"
+          tx   = legacy_tx([miner, TAG, SYSTEM, MEMO], bh,
+                           [transfer(miner → TAG, 0), memo_ix(memo)])
+          sendTransaction(sign(tx, miner_key))
+  every ~30 s: take a fresh blockhash</pre>
+      <p>Read the hour's difficulty from <code>/api/mine?a=cfg</code> (field <code>D</code>). Testnet's public RPC allows 100 requests per 10 seconds per IP and 40 per method; a fast miner should use its own testnet RPC. Testnet SOL comes from <a href="https://faucet.solana.com" target="_blank" rel="noopener">faucet.solana.com</a>; the RPC airdrop is closed on testnet.</p>
+    </section>
+
+    <section id="engines">
+      <p class="eyebrow">07 / Engines</p>
+      <h2>Three ways to hash, one format</h2>
+      <table class="t">
+        <thead><tr><th>Engine</th><th>How</th><th>Per unit</th></tr></thead>
+        <tbody>
+          <tr><td>JavaScript</td><td>The midstate prover in plain JavaScript, one nonce at a time. Used when WebAssembly SIMD is missing.</td><td>a few MH/s per core</td></tr>
+          <tr><td>WebAssembly SIMD</td><td>A 17 KB module generated by <code>dev/gen-simd.mjs</code>: the second SHA-256 block for four nonces at once in <code>i32x4</code> lanes, with the constant message words folded in. About four times the JavaScript rate on the same core.</td><td>about 10–13 MH/s per core</td></tr>
+          <tr><td>WebGPU</td><td>A WGSL compute shader, fully unrolled, 256 invocations per workgroup, each hashing a run of nonces. Dispatch size adapts to keep each one near 60 ms.</td><td>depends on the GPU</td></tr>
+        </tbody>
+      </table>
+      <div class="note"><b>NOTE 3</b><p>The GPU is not trusted. Before it mines, a self-test hashes 4,096 nonces on the GPU and on the CPU and compares every hit. After that, every result the GPU reports is hashed again on the CPU before a transaction is signed. A GPU that disagrees is switched off.</p></div>
+    </section>
+
+    <section id="cli">
+      <p class="eyebrow">08 / The command-line miner</p>
+      <h2>No dependencies, same proofs</h2>
+      <pre class="code">node scripts/mine-cli.mjs --payout &lt;mainnet address&gt; \
+     --threads 8 --rpc https://api.testnet.solana.com --key mine-testnet-key.json</pre>
+      <p>It signs with Node's own ed25519, hashes with the same WebAssembly SIMD module in worker threads, and sends each proof straight to the RPC you give it. The key file is a solana-keygen style JSON array, created if missing; fund it at <a href="https://faucet.solana.com" target="_blank" rel="noopener">faucet.solana.com</a>. <code>--api https://&lt;site&gt;/api/mine</code> reads the hour's difficulty; <code>--seconds N</code> stops after N seconds.</p>
+    </section>
+
+    <section id="board">
+      <p class="eyebrow">09 / The board</p>
+      <h2>One line per payout address</h2>
+      <p>An hour (epoch) is <code>e = floor(blockTime / 3600)</code>, in UTC. The board of hour <code>e</code> counts every valid proof whose transaction's block time falls in <code>[3600·e, 3600·(e+1))</code> and that succeeded on testnet. Proofs are deduplicated by hash. For each payout address it sums points and proofs and keeps the best z.</p>
+      <pre class="code">mine:board e=&lt;e&gt;
+&lt;payout&gt; &lt;points&gt; &lt;proofs&gt;
+&lt;payout&gt; &lt;points&gt; &lt;proofs&gt;
+…                                  sorted by points (high first), then address (ASCII)
+board hash = SHA-256 of that text in UTF-8, lines joined by "\n", no trailing newline</pre>
+      <div class="try" id="tryBoard">
+        <p><b>Recompute this hour's board in your browser.</b> The button downloads the full board from the API, rebuilds the text above, hashes it here and compares the result with the hash the API reports.</p>
+        <button class="btn small" type="button">Recompute the board</button>
+        <div class="tryout" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="difficulty">
+      <p class="eyebrow">10 / Difficulty</p>
+      <h2>An hourly retarget</h2>
+      <pre class="code">D(e)       = next of the newest seal for an hour before e, else D0 (28)
+next       = clamp(D + clamp(round(log2(proofs / 30,000)), −3, +3), 26, 40)
+             with proofs = 0 the step is −3</pre>
+      <p>Each seal fixes the next hour's difficulty, so the rule is read from mainnet rather than from the site. If an hour brings 120,000 proofs, the next needs two more zero bits; if it brings 7,500, two fewer. The target keeps the board readable from public RPCs, at about eight proofs a second.</p>
+      <table class="t">
+        <thead><tr><th>Difficulty</th><th>Tries per proof, on average</th><th>One laptop at 20 MH/s</th></tr></thead>
+        <tbody>
+          <tr><td>26</td><td>67,108,864</td><td>3.4 s</td></tr>
+          <tr><td>28</td><td>268,435,456</td><td>13.4 s</td></tr>
+          <tr><td>30</td><td>1,073,741,824</td><td>53.7 s</td></tr>
+          <tr><td>32</td><td>4,294,967,296</td><td>3.6 min</td></tr>
+          <tr><td>36</td><td>68,719,476,736</td><td>57 min</td></tr>
+          <tr><td>40</td><td>1,099,511,627,776</td><td>15.3 h</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="keeper">
+      <p class="eyebrow">11 / The keeper</p>
+      <h2>Five minutes past every hour</h2>
+      <ol class="olist">
+        <li><b>Read.</b> List every testnet signature on the proofs tag for the closed hour, newest to oldest, and parse each memo.</li>
+        <li><b>Check.</b> Recompute every hash at the hour's difficulty. Then fetch, for every payout address, up to 20 of its transactions in full (all of them if it sent fewer) and confirm that each memo's challenge is the blockhash its transaction used. One mismatch removes that address from the hour.</li>
+        <li><b>Claim.</b> Claim the token's creator fees into the keeper wallet.</li>
+        <li><b>Buy.</b> Swap the SOL above a small reserve (fees and new token accounts) for $MINE through Jupiter.</li>
+        <li><b>Seal.</b> Write one memo to mainnet with the board's hash, the pot and the next difficulty, touching the payouts tag. The seal comes before any transfer.</li>
+        <li><b>Pay.</b> Send the plan in parts of six transfers. Each part carries a memo with the hour and its part number. A keeper that stops halfway reads its own seal and sends only the missing parts.</li>
+      </ol>
+      <p>The keeper is <code>scripts/keeper.mjs</code> in the repository, run by <code>.github/workflows/keeper.yml</code>. Its key is a GitHub secret set by the operator. Its public key is published by the API (<code>keeper</code> in <code>cfg</code>), and only seals signed by that key are shown on the site.</p>
+    </section>
+
+    <section id="plan">
+      <p class="eyebrow">12 / The payout plan</p>
+      <h2>Deterministic from two numbers</h2>
+      <pre class="code">rows   = the board's rows, first 240, points &gt; 0
+repeat:
+    total  = Σ points
+    amount = floor(pot × points / total)       integers, in the token's raw units
+    drop every row whose amount &lt; MIN_PAYOUT
+until nothing is dropped
+parts  = rows in board order, six per transaction</pre>
+      <p>Anyone holding the board and the sealed pot gets the same list of amounts. The rounding remainder, and shares too small to send, stay in the keeper wallet and join the next hour's pot.</p>
+      <div class="note"><b>NOTE 4</b><p>A first payout to a wallet creates its $MINE token account, which costs 0.00203928 SOL of rent. The keeper pays it from the SOL side of the pot before buying.</p></div>
+    </section>
+
+    <section id="memos">
+      <p class="eyebrow">13 / Mainnet memos</p>
+      <h2>What the keeper writes</h2>
+      <pre class="code">mine:seal e=&lt;e&gt; proofs=&lt;n&gt; miners=&lt;n&gt; points=&lt;n&gt; pot=&lt;raw units&gt; d=&lt;D&gt; next=&lt;D&gt; board=&lt;sha256 hex&gt;
+mine:payout e=&lt;e&gt; part=&lt;k&gt;/&lt;n&gt; board=&lt;first 16 hex of the board hash&gt;</pre>
+      <p>Every seal and payout transaction also sends 0 lamports to the payouts tag, so <code>getSignaturesForAddress</code> on that tag lists them all. Anyone can write a memo that looks like a seal; only transactions signed by the keeper key count, and the API checks the signer of each one.</p>
+    </section>
+
+    <section id="live">
+      <p class="eyebrow">14 / Live data</p>
+      <h2>Two subscriptions, straight from testnet</h2>
+      <p>The page opens one websocket to testnet's RPC and asks for two streams. Nothing passes through the site.</p>
+      <pre class="code">→ {"method":"slotSubscribe"}                                 every slot as it is produced
+→ {"method":"logsSubscribe","params":[{"mentions":["&lt;proofs tag&gt;"]},{"commitment":"confirmed"}]}
+← logsNotification: { signature, err, logs: [ …,
+     'Program log: Memo (len 116): "mine:1 &lt;payout&gt; &lt;nonce&gt; &lt;z&gt; &lt;blockhash&gt;"', … ] }</pre>
+      <p>Each proof is checked in the browser from its memo the moment it lands: the hash is recomputed and its zero bits counted against the hour's difficulty. That is what makes the pickaxe on the surface strike, the slot stream light up, and the board refresh.</p>
+    </section>
+
+    <section id="health">
+      <p class="eyebrow">15 / Testnet health</p>
+      <h2>What the Live level reads, and from where</h2>
+      <table class="t">
+        <thead><tr><th>Number</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td>Slots per second</td><td><code>slotSubscribe</code> over the websocket, counted in the browser</td></tr>
+          <tr><td>Skipped slots</td><td>each slot notification names its parent; every gap between parent and slot is a slot no leader produced</td></tr>
+          <tr><td>Leader now</td><td><code>getSlotLeaders</code> for the next 240 slots, read by the browser every 20 seconds; the stream labels each leader's turn</td></tr>
+          <tr><td>RPC round trip</td><td>the median of the last five <code>getSlot</code> calls from this browser</td></tr>
+          <tr><td>Validators voting, active stake</td><td><code>getVoteAccounts</code> on testnet, summarised by the API every ten minutes</td></tr>
+          <tr><td>Your testnet balance</td><td><code>accountSubscribe</code> on your testnet key: it moves the moment a fee is charged</td></tr>
+          <tr><td>Every byte of a proof</td><td>"Decode" reads the raw transaction with <code>getTransaction</code> and labels each byte: signature, header, keys, blockhash, the transfer, the memo</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="browser">
+      <p class="eyebrow">16 / Check it in your browser</p>
+      <h2>Don't take the site's word for it</h2>
+      <ul class="ulist">
+        <li><b>One proof.</b> "Check any proof" on the main page, and the <a href="/proof">proof page</a>, read the raw transaction from testnet in your browser, parse it byte by byte and recompute the SHA-256 before they show the server's answer next to their own.</li>
+        <li><b>Its 64 rounds.</b> The round view under the lab replays one compression from a real trace: the eight working variables a–h as rows of 32 bits, the message word and constant of each round, then the digest with its zero bits. While the lab is untouched it replays the newest proof that landed on testnet.</li>
+        <li><b>A whole hour.</b> "Rebuild this hour from testnet" on the board pages through every signature on the proofs tag in your browser, checks every memo, builds the board text and hashes it. The result must equal the board hash the API serves.</li>
+        <li><b>The tags.</b> This page recomputes both tag addresses when it loads (see <a href="#addresses">The two tags</a>).</li>
+      </ul>
+    </section>
+
+    <section id="pages">
+      <p class="eyebrow">17 / The pages</p>
+      <h2>Four pages that read the chain for you</h2>
+      <table class="t">
+        <thead><tr><th>Page</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><a href="/proof"><code>/proof?sig=</code></a></td><td>one proof: both verdicts (this browser and the API), every field of the memo, every byte of the transaction, its 64 rounds replayed, a link to copy</td></tr>
+          <tr><td><a href="/miner"><code>/miner?addr=</code></a></td><td>one payout address across the four hours the API keeps: rank, points, share, proofs, best hash, the amount the sealed plan gives it, and its proofs as they land</td></tr>
+          <tr><td><a href="/stats"><code>/stats</code></a></td><td>four hours of boards: proofs per minute, hour by hour, the top ten miners, and every difficulty step the seals recorded</td></tr>
+          <tr><td><a href="/status"><code>/status</code></a></td><td>every service MINE depends on, probed from your browser every ten seconds: testnet RPC and websocket, the API, the board reader, mainnet, the keeper's newest seal, testnet's validators</td></tr>
+        </tbody>
+      </table>
+      <p>Every page opens a command list with <kbd>⌘K</kbd> or <kbd>Ctrl K</kbd> (or <kbd>/</kbd> on the main page). Paste an address or a transaction signature into it and it opens that miner or that proof.</p>
+    </section>
+
+    <section id="api">
+      <p class="eyebrow">18 / API</p>
+      <h2>Readers, not storage</h2>
+      <table class="t api">
+        <thead><tr><th>Endpoint</th><th>Returns</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><code>/api/mine?a=cfg</code></td><td>tags, this hour's difficulty, limits, token address, keeper key, the RPC the miner uses</td><td><button class="chip" data-try="cfg" type="button">Try</button></td></tr>
+          <tr><td><code>/api/mine?a=net</code></td><td>testnet and mainnet: slot, height, TPS, slot time, epoch, release</td><td><button class="chip" data-try="net" type="button">Try</button></td></tr>
+          <tr><td><code>/api/mine?a=feed</code></td><td>the newest proofs on testnet, memo-checked, each with its challenge and nonce so it can be replayed</td><td><button class="chip" data-try="feed" type="button">Try</button></td></tr>
+          <tr><td><code>/api/mine?a=board&amp;e=</code></td><td>one hour's board (this hour and the three before), its hash and next difficulty; <code>&amp;full=1</code> for every row</td><td><button class="chip" data-try="board" type="button">Try</button></td></tr>
+          <tr><td><code>/api/mine?a=proof&amp;sig=</code></td><td>one proof re-read from testnet and verified in full</td><td></td></tr>
+          <tr><td><code>/api/mine?a=ledger</code></td><td>seals and payout transactions on mainnet, signer-checked</td><td><button class="chip" data-try="ledger" type="button">Try</button></td></tr>
+          <tr><td><code>/api/mine?a=pot</code></td><td>the keeper wallet: SOL and $MINE waiting for the next run, with Jupiter prices once the token exists</td><td><button class="chip" data-try="pot" type="button">Try</button></td></tr>
+          <tr><td><code>/api/mine?a=health</code></td><td>testnet's validators: how many vote, how many are late, total active stake</td><td><button class="chip" data-try="health" type="button">Try</button></td></tr>
+        </tbody>
+      </table>
+      <pre class="code tryres hide" id="tryRes" aria-live="polite"></pre>
+    </section>
+
+    <section id="costs">
+      <p class="eyebrow">19 / Costs</p>
+      <h2>Every lamport, written down</h2>
+      <table class="t">
+        <thead><tr><th>Item</th><th>Cost</th><th>Paid by</th></tr></thead>
+        <tbody>
+          <tr><td>One proof transaction</td><td>5,000 lamports (testnet)</td><td>the miner's testnet key</td></tr>
+          <tr><td>Rent-exempt floor of the testnet key</td><td>890,880 lamports kept, not spent</td><td>the miner's testnet key</td></tr>
+          <tr><td>Proofs per testnet SOL</td><td>199,821</td><td>—</td></tr>
+          <tr><td>A new $MINE token account</td><td>2,039,280 lamports (mainnet), once per wallet</td><td>the pot</td></tr>
+          <tr><td>One seal or payout transaction</td><td>5,000 lamports plus any priority fee (mainnet)</td><td>the pot</td></tr>
+          <tr><td>Jupiter swap</td><td>the route's price impact and fees</td><td>the pot</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="limits">
+      <p class="eyebrow">20 / Limits</p>
+      <h2>What is not verifiable today</h2>
+      <ul class="ulist">
+        <li>The live board on the site is the memo check. The full check (each memo's challenge against its transaction's blockhash) runs on a sample in the keeper, not on every proof.</li>
+        <li>Public RPCs keep limited history and rate-limit. The API serves the current hour and the three before it; older hours live on mainnet as seals.</li>
+        <li>Testnet can be reset, slowed or halted by its operators. MINE has no say in it.</li>
+        <li>GPU and custom miners will out-hash browsers. That is how proof-of-work works.</li>
+        <li>The keeper holds a hot key. If it stops, payouts stop; the boards stay public.</li>
+        <li>MINE is not affiliated with Solana Labs, the Solana Foundation, Anza, toly or ORE.</li>
+      </ul>
+      <a class="up" href="/">Back to the shaft <span aria-hidden="true">↑</span></a>
+    </section>
+  </article>
+
+  <aside class="dtoc" aria-label="On this page">
+    <p class="dgroup">On this page</p>
+    <div id="toc"></div>
+    <p class="dgroup">Quick links</p>
+    <a href="https://x.com/toly/status/1779333840101581007" target="_blank" rel="noopener">The original post ↗</a>
+    <a href="/stats">Stats</a>
+    <a href="/status">Status</a>
+    <a href="/proof">Proof explorer</a>
+    <a href="https://faucet.solana.com" target="_blank" rel="noopener">Testnet faucet ↗</a>
+    <a href="https://explorer.solana.com/address/CDkeNCqve9wL7BoFnZaHGCWvd6BZ3ZUi2Ugro2CcPc2T?cluster=testnet" target="_blank" rel="noopener">Proofs tag on testnet ↗</a>
+    <a href="https://explorer.solana.com/address/G37vhdvQuYsGv74X7vT8jtZ3qS9HRrZzjCduQYmD3vXB" target="_blank" rel="noopener">Payouts tag on mainnet ↗</a>
+  </aside>
+</div>
+<p class="sr" id="say" aria-live="polite"></p>
+</body>
+</html>

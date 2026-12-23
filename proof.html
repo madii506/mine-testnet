@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MINE — proof</title>
+<meta name="description" content="Verify any MINE proof from testnet in your browser, byte by byte.">
+<meta name="theme-color" content="#2C1884">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/img/favicon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:title" content="MINE — proof">
+<meta property="og:image" content="/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/disp-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/serif-i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/mine.css">
+<link rel="stylesheet" href="/assets/css/pages.css">
+<script type="module" src="/assets/js/proof.js"></script>
+</head>
+<body class="inner">
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky" aria-hidden="true"></div>
+<canvas id="dust" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<header class="nav" id="top">
+  <span></span>
+  <nav aria-label="Site">
+    <a href="/#ask">Story</a>
+    <a href="/#live">Live</a>
+    <a href="/#miner">Mine</a>
+    <a href="/stats">Stats</a>
+    <a href="/status">Status</a>
+    <a href="/docs">Docs</a>
+    <button class="kbtn" id="palBtn" type="button" aria-label="Open commands"><kbd>⌘K</kbd><svg class="kico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </nav>
+  <span></span>
+</header>
+<main class="pg" id="main">
+  <section class="pg-h">
+    <p class="kicker"><b>PROOF</b><span class="dm">testnet</span></p>
+    <h1 class="pg-t">One proof, checked<br><em>in your browser.</em></h1>
+    <form class="pg-search" id="find"><input id="q" spellcheck="false" autocomplete="off" placeholder="a testnet transaction signature" aria-label="Signature"><button class="btn small" type="submit">Verify</button></form>
+  </section>
+  <section class="pg-b hide" id="out">
+    <div class="verdicts" id="verdicts"></div>
+    <div class="kv" id="kv"></div>
+    <div class="pg-card rv"><div class="pg-card-h"><b>Every byte</b><span id="bytesMeta"></span></div><div class="dec-legend" id="decLegend"></div><div class="dec-bytes" id="decBytes"></div></div>
+    <div class="rnd rv" id="rnd"><div class="rnd-h"><b>Its 64 rounds</b><span id="rndInfo"></span><div class="rnd-c"><button class="chip" id="rndPlay" type="button">Play</button><input type="range" id="rndSeek" min="0" max="64" step="1" value="0" aria-label="Round"></div></div><canvas id="rndCv"></canvas></div>
+    <div class="pg-actions"><button class="chip" id="copyLink" type="button">Copy link to this proof</button><a class="chip" id="exLink" target="_blank" rel="noopener">Explorer ↗</a><a class="chip" id="minerLink">This miner's hours</a></div>
+  </section>
+  <p class="pg-empty" id="msg"></p>
+</main>
+<p class="sr" id="say" aria-live="polite"></p>
+</body>
+</html>

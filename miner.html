@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MINE — miner</title>
+<meta name="description" content="Four hours of one MINE payout address: rank, points, proofs and planned payouts.">
+<meta name="theme-color" content="#2C1884">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/img/favicon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:title" content="MINE — miner">
+<meta property="og:image" content="/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/disp-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/serif-i.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/mine.css">
+<link rel="stylesheet" href="/assets/css/pages.css">
+<script type="module" src="/assets/js/miner-page.js"></script>
+</head>
+<body class="inner">
+<a class="skip" href="#main">Skip to the content</a>
+<div class="sky" aria-hidden="true"></div>
+<canvas id="dust" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<header class="nav" id="top">
+  <span></span>
+  <nav aria-label="Site">
+    <a href="/#ask">Story</a>
+    <a href="/#live">Live</a>
+    <a href="/#miner">Mine</a>
+    <a href="/stats">Stats</a>
+    <a href="/status">Status</a>
+    <a href="/docs">Docs</a>
+    <button class="kbtn" id="palBtn" type="button" aria-label="Open commands"><kbd>⌘K</kbd><svg class="kico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </nav>
+  <span></span>
+</header>
+<main class="pg" id="main">
+  <section class="pg-h">
+    <p class="kicker"><b>MINER</b><span class="dm">four hours</span></p>
+    <h1 class="pg-t" id="title">One payout address,<br><em>hour by hour.</em></h1>
+    <form class="pg-search" id="find"><input id="q" spellcheck="false" autocomplete="off" placeholder="a payout address" aria-label="Payout address"><button class="btn small" type="submit">Look up</button></form>
+  </section>
+  <section class="pg-b hide" id="out">
+    <div class="kpis rv" id="kpis"></div>
+    <div class="pg-card rv"><div class="pg-card-h"><b>Points per hour</b><span id="chartMeta"></span></div><div class="bars" id="bars"></div></div>
+    <div class="ptable rv" id="hours"></div>
+    <div class="pg-card rv"><div class="pg-card-h"><b>Landing now</b><span id="liveMeta">listening to testnet…</span></div><div id="liveList" class="mini"></div></div>
+    <div class="pg-actions"><button class="chip" id="copyLink" type="button">Copy link to this page</button><a class="chip" id="exLink" target="_blank" rel="noopener">Mainnet explorer ↗</a></div>
+  </section>
+  <p class="pg-empty" id="msg"></p>
+</main>
+<p class="sr" id="say" aria-live="polite"></p>
+</body>
+</html>

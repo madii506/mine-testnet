@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MINE</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/mine.css">
+<style>
+body{--sky:#160C47}
+.lost{min-height:100vh;display:grid;place-items:center;text-align:center;padding:40px 20px;position:relative;z-index:1}
+.lost .d{font:600 13px/1 M;letter-spacing:.2em;color:var(--g);margin-bottom:22px}
+.lost h1{font:700 clamp(40px,7vw,92px)/.95 D;letter-spacing:-.045em}
+.lost h1 em{font:400 italic 1.05em/1 S}
+.lost p{margin:22px auto 34px;max-width:40ch;color:var(--mute)}
+.lost svg{width:120px;height:120px;margin:0 auto 28px;display:block;opacity:.9}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<main class="lost">
+  <div>
+    <svg viewBox="-350 -30 700 700" aria-hidden="true"><rect x="-46" y="110" width="92" height="530" rx="46" fill="#B9A8FF"/><rect x="-66" y="48" width="132" height="106" rx="24" fill="#D9D0FF"/><path fill="#F6F3FF" d="M-330 200 L-322 185 L-313 171 L-304 157 L-293 143 L-283 130 L-271 118 L-260 105 L-247 94 L-234 83 L-221 73 L-207 63 L-193 54 L-178 45 L-163 38 L-148 31 L-132 24 L-116 19 L-100 14 L-84 10 L-67 6 L-51 3 L-34 2 L-17 0 L0 0 L17 0 L34 2 L51 3 L67 6 L84 10 L100 14 L116 19 L132 24 L148 31 L163 38 L178 45 L193 54 L207 63 L221 73 L234 83 L247 94 L260 105 L271 118 L283 130 L293 143 L304 157 L313 171 L322 185 L330 200 L330 200 L306 182 L282 166 L256 150 L230 137 L203 124 L175 114 L147 105 L118 97 L89 92 L59 87 L30 85 L0 84 L-30 85 L-59 87 L-89 92 L-118 97 L-147 105 L-175 114 L-203 124 L-230 137 L-256 150 L-282 166 L-306 182 L-330 200Z"/></svg>
+    <p class="d">−404 M</p>
+    <h1>This level<br><em>was never dug.</em></h1>
+    <p>The shaft has no tunnel at this address. The surface is one click up.</p>
+    <a class="btn" href="/">Back to the surface ↑</a>
+  </div>
+</main>
+</body>
+</html>

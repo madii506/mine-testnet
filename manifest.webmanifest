@@ -1,0 +1,13 @@
+{
+  "name": "MINE",
+  "short_name": "MINE",
+  "description": "Mine on Solana's testnet. Get paid on mainnet.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#160C47",
+  "theme_color": "#5B3BE6",
+  "icons": [
+    { "src": "/assets/img/favicon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/assets/img/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
