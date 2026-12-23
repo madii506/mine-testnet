@@ -540,8 +540,6 @@ function liveUI() {
   setInterval(() => {
     const on = L.state === 'live';
     $('#chainRate').textContent = on && L.slotRate() ? `· ${L.slotRate().toFixed(2)} SLOTS/S` : '';
-    const perMin = Math.round(L.rate(60000) * 60);
-    $('#liveProofs').textContent = on ? `· ${fmt(perMin)} PROOF${perMin === 1 ? '' : 'S'} / MIN` : '';
     netRow(); healthView(); lpAges();
   }, 1000);
   L.start();

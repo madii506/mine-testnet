@@ -397,8 +397,9 @@ export function dust(cv) {
         for (let k = 0; k < v.chars.length; k++) if (Math.random() < 0.035) v.chars[k] = Math.floor(Math.random() * 16);
         for (let k = 0; k < v.len; k++) {
           const yy = v.y - k * step; if (yy < -gh || yy > H) continue;
+          const top = yy < 96 ? (yy - 50) / 46 : 1; if (top <= 0) continue;   // keep the nav band clean
           const head = k === 0, tint = head ? (v.real ? 2 : 0) : v.real ? 3 : 1;
-          ctx.globalAlpha = (head ? Math.min(0.9, v.a * 2.6) : v.a * (1 - k / v.len)) * (1 - depth * 0.25);
+          ctx.globalAlpha = (head ? Math.min(0.9, v.a * 2.6) : v.a * (1 - k / v.len)) * (1 - depth * 0.25) * top;
           ctx.drawImage(A, v.chars[k] * gw * d, tint * gh * d, gw * d, gh * d, v.x, yy, gw, gh);
         }
         if (v.y - v.len * step > H + 10) veins[i] = vein(false);
@@ -411,11 +412,12 @@ export function dust(cv) {
       if (g.y < -20) { Object.assign(g, gem(), { y: H + 20 }); } if (g.y > H + 30) g.y = -20;
       const dx = g.x - ptr.x, dyy = g.y - ptr.y, lamp = Math.max(0, 1 - Math.sqrt(dx * dx + dyy * dyy) / 220), tw = 0.5 + 0.5 * Math.sin(now / 900 + g.ph);
       const col = g.t === 0 ? '185,168,255' : g.t === 1 ? '25,212,192' : '20,241,149', r = g.r * (1 + lamp * 0.5);
+      const gt = g.y < 96 ? Math.max(0, (g.y - 50) / 46) : 1; if (gt <= 0) continue;
       ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.rot);
-      ctx.globalAlpha = 0.16 + tw * 0.14 + lamp * 0.6; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 1;
+      ctx.globalAlpha = (0.16 + tw * 0.14 + lamp * 0.6) * gt; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, -r * 1.35); ctx.lineTo(r, 0); ctx.lineTo(0, r * 1.35); ctx.lineTo(-r, 0); ctx.closePath(); ctx.stroke();
       ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r * 1.35); ctx.lineTo(r * 0.35, 0); ctx.lineTo(0, r * 1.35); ctx.stroke();
-      if (lamp > 0.35) { ctx.globalAlpha = lamp * 0.9; ctx.fillStyle = `rgb(${INK})`; ctx.fillRect(-0.8, -r * 1.35 - 0.8, 1.6, 1.6); }
+      if (lamp > 0.35) { ctx.globalAlpha = lamp * 0.9 * gt; ctx.fillStyle = `rgb(${INK})`; ctx.fillRect(-0.8, -r * 1.35 - 0.8, 1.6, 1.6); }
       ctx.restore();
     }
     if (Math.random() < 0.06 + depth * 0.18) { const m = motes[Math.floor(Math.random() * motes.length)]; if (m && !m.g) m.g = 1; }
