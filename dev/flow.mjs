@@ -1,0 +1,55 @@
+// Drives the real flow: paste a payout, start, get funded by the faucet double, mine, confirm. Screenshots along the way.
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const [w = 1400, h = 900, pre = '/home/claude/mine/shots/f'] = process.argv.slice(2);
+const B = 'http://127.0.0.1:8994';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: +w, height: +h } });
+const errs = [];
+page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+page.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
+await page.goto(B + '/', { waitUntil: 'networkidle' });
+const to = async id => { await page.evaluate(id => { const el = document.querySelector(id); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 10); }, id); await page.waitForTimeout(900); };
+await to('#miner');
+const pay = 'AbXJwkD7cjVJbm1m1XQKxnS5bJ4nPZbQf4vZcN1i3pEw';
+await page.fill('#payout', pay);
+await page.click('#drill');
+await page.waitForFunction(() => document.querySelector('#fundAddr').textContent.length > 30, null, { timeout: 15000 });
+await page.screenshot({ path: `${pre}-funds.jpg`, type: 'jpeg', quality: 80 });
+const key = await page.textContent('#fundAddr');
+await page.evaluate(async ([B, key]) => fetch(`${B}/dev/fund?a=${key}&sol=1`), [B, key]);
+await page.waitForFunction(() => document.querySelectorAll('.pr .st.confirmed').length >= 3, null, { timeout: 60000 });
+await page.waitForTimeout(800);
+await page.screenshot({ path: `${pre}-mining.jpg`, type: 'jpeg', quality: 80 });
+const stats = await page.evaluate(() => ({ rate: document.querySelector('#gRate').textContent, proofs: document.querySelectorAll('.pr').length, confirmed: document.querySelectorAll('.pr .st.confirmed').length, failed: [...document.querySelectorAll('.pr .st.failed')].length, firstSig: (() => { const r = [...document.querySelectorAll('.pr')].find(x => x.querySelector('.st.confirmed')); return r && r.querySelector('.sig a').href; })() }));
+// the API verifies one of our proofs in full
+const sig = stats.firstSig && decodeURIComponent(stats.firstSig.split('/tx/')[1].split('?')[0]);
+const v = await page.evaluate(async sig => (await fetch('/api/mine?a=proof&sig=' + sig)).json(), sig);
+await page.evaluate(() => fetch('/dev/seed?n=24'));
+await page.waitForTimeout(500);
+await page.click('#hourTabs button');
+await page.waitForTimeout(1500);
+await to('#board');
+await page.waitForTimeout(1800);
+await page.screenshot({ path: `${pre}-board.jpg`, type: 'jpeg', quality: 80 });
+await to('#proof');
+await page.fill('#vSig', sig);
+await page.click('#verify button');
+await page.waitForTimeout(1200);
+await page.evaluate(() => { const el = document.querySelector('#verify'); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 300); });
+await page.waitForTimeout(900);
+await page.screenshot({ path: `${pre}-verify.jpg`, type: 'jpeg', quality: 80 });
+const browserVerdict = await page.evaluate(() => { const r = [...document.querySelectorAll('#vOut .row')].find(x => x.firstChild.textContent === 'This browser'); return r ? r.textContent.slice(0, 80) : null; });
+// share card and benchmark
+await to('#miner');
+await page.click('#shareBtn'); await page.waitForFunction(() => document.querySelector('#shareImg').src.startsWith('blob:'), null, { timeout: 15000 });
+await page.click('#benchBtn'); await page.waitForFunction(() => /again/.test(document.querySelector('#benchBtn').textContent), null, { timeout: 60000 });
+const bench = await page.$$eval('.br', rows => rows.map(r => r.dataset.e + ' ' + r.querySelector('b').textContent));
+await page.evaluate(() => document.querySelector('#bench').scrollIntoView({ block: 'center' })); await page.waitForTimeout(600);
+await page.screenshot({ path: `${pre}-bench.jpg`, type: 'jpeg', quality: 80 });
+// rebuild the hour from testnet in the browser
+await to('#board'); await page.click('#rebuild');
+await page.waitForFunction(() => /MATCH|DIFFERENT|could not/.test(document.querySelector('#rebuildOut').textContent), null, { timeout: 60000 });
+const rebuild = (await page.textContent('#rebuildOut')).match(/MATCH|DIFFERENT|could not[^.]*/)[0];
+console.log(JSON.stringify({ stats, verify: { ok: v.ok, z: v.z, points: v.points, payout: v.payout === pay, D: v.D, reason: v.reason }, browserVerdict, bench, rebuild, errs: errs.slice(0, 10) }));
+await browser.close();

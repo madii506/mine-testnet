@@ -1,0 +1,21 @@
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+await p.goto('http://127.0.0.1:8994/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
+const to = async (sel, off = 10) => { await p.evaluate(([s, o]) => { const el = document.querySelector(s); window.scrollTo(0, el.getBoundingClientRect().top + scrollY - o); }, [sel, off]); await p.waitForTimeout(900); };
+const shots = [];
+await p.screenshot({ path: '/home/claude/mine/shots/ph-0.jpg', type: 'jpeg', quality: 80 }); shots.push('ph-0');
+await to('#live'); for (let i = 0; i < 4; i++) { await p.evaluate(() => fetch('/dev/seed?n=2')); await p.waitForTimeout(600); }
+await p.waitForTimeout(800); await p.screenshot({ path: '/home/claude/mine/shots/ph-1.jpg', type: 'jpeg', quality: 80 });
+await to('#health', 60); await p.screenshot({ path: '/home/claude/mine/shots/ph-2.jpg', type: 'jpeg', quality: 80 });
+await p.click('#lpList button[data-sig]'); await p.waitForFunction(() => /bytes, every one/.test(document.querySelector('#decTitle').textContent), null, { timeout: 15000 });
+await to('#dec', 70); await p.screenshot({ path: '/home/claude/mine/shots/ph-3.jpg', type: 'jpeg', quality: 80 });
+await to('#miner'); await p.fill('#payout', 'AbXJwkD7cjVJbm1m1XQKxnS5bJ4nPZbQf4vZcN1i3pEw'); await p.click('#drill');
+await p.waitForFunction(() => document.querySelector('#fundAddr').textContent.length > 30, null, { timeout: 15000 });
+await p.evaluate(async () => fetch('/dev/fund?a=' + document.querySelector('#fundAddr').textContent));
+await p.waitForTimeout(6000); await to('.rig-gauges', 80); await p.screenshot({ path: '/home/claude/mine/shots/ph-4.jpg', type: 'jpeg', quality: 80 });
+await to('#payouts'); await p.waitForTimeout(500); await p.screenshot({ path: '/home/claude/mine/shots/ph-5.jpg', type: 'jpeg', quality: 80 });
+const over = await p.evaluate(() => document.documentElement.scrollWidth);
+console.log(JSON.stringify({ over, errs }));
+await b.close();

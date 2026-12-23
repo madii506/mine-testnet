@@ -1,0 +1,20 @@
+// The GPU engine in the page: toggle it, mine, and see GPU proofs confirm (SwiftShader WebGPU in headless Chromium).
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const b = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader', '--disable-vulkan-surface'] });
+const p = await b.newPage({ viewport: { width: 1400, height: 900 } });
+const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+await p.goto('http://127.0.0.1:8994/', { waitUntil: 'networkidle' });
+await p.evaluate(() => window.scrollTo(0, document.querySelector('#miner').getBoundingClientRect().top + scrollY - 10));
+await p.fill('#payout', 'AbXJwkD7cjVJbm1m1XQKxnS5bJ4nPZbQf4vZcN1i3pEw');
+await p.click('#engGpu');
+await p.click('#drill');
+await p.waitForFunction(() => document.querySelector('#fundAddr').textContent.length > 30, null, { timeout: 20000 });
+const key = await p.textContent('#fundAddr');
+await p.evaluate(k => fetch('/dev/fund?a=' + k + '&sol=1'), key);
+await p.waitForFunction(() => /self-test|on|google/.test(document.querySelector('#engGpu b').textContent) && document.querySelector('#engGpu').classList.contains('on'), null, { timeout: 60000 });
+await p.waitForTimeout(6000);
+const st = await p.evaluate(() => ({ gpu: document.querySelector('#engGpu b').textContent, cpu: document.querySelector('#engCpu b').textContent, rate: document.querySelector('#gRate').textContent, confirmed: document.querySelectorAll('.pr .st.confirmed').length, status: document.querySelector('#rigStatus').textContent }));
+await p.screenshot({ path: '/home/claude/mine/shots/g-gpu.jpg', type: 'jpeg', quality: 82 });
+console.log(JSON.stringify({ st, errs: errs.slice(0, 5) }));
+await b.close();
