@@ -51,7 +51,7 @@
 <section class="surface" id="surface" data-level="Surface">
   <canvas id="hero" aria-hidden="true"></canvas>
   <div class="surface-copy">
-    <h1 class="split one"><span class="l1">Mine on testnet.</span> <span class="l2">Get paid on <em>mainnet.</em></span></h1>
+    <h1 class="split one"><span class="l1">Mine on <em>testnet.</em></span></h1>
     <p class="lede rv">Your browser hashes live Solana testnet blockhashes. Every proof lands as a real testnet transaction. Every three minutes, the board is paid in $MINE on mainnet.</p>
     <div class="cta rv">
       <a class="btn" href="#miner">Start mining <span aria-hidden="true">↓</span></a>
@@ -468,8 +468,6 @@
       <details class="rv"><summary>Why is my laptop loud?</summary><p>It is hashing on every thread you gave it. Lower the threads; the miner keeps working at any count.</p></details>
       <details class="rv"><summary>Can I mine with a GPU or my own script?</summary><p>Yes. Switch on GPU in the miner (WebGPU, in Chrome and Edge): it runs a self-test against your CPU first, and every result is checked again before it is signed. Or run the command-line miner from the repository. The preimage, the memo and the transaction are documented byte for byte in the docs; a proof from a script counts exactly like a proof from this page.</p></details>
       <details class="rv"><summary>When am I paid?</summary><p>Every three minutes. A round closes, and about 25 seconds later the keeper seals its board and sends the transfers. Every payout transaction links from the ledger above.</p></details>
-      <details class="rv"><summary>Is my payout address public?</summary><p>Yes. It is inside every proof's memo, on testnet, and on the board.</p></details>
-      <details class="rv"><summary>What if testnet goes down?</summary><p>Proofs cannot land, so nobody scores. The difficulty falls with the proof count, and mining resumes when testnet does.</p></details>
     </div>
   </div>
 </section>
