@@ -1,8 +1,9 @@
 // MINE API (Vercel, Node 22). Every number it serves is read from Solana; nothing is stored here.
-//   ?a=cfg          tags, this hour's difficulty, epoch length, token, keeper public key, the RPC miners use
+//   ?a=cfg          tags, this round's difficulty, the round length, token, keeper public key, the RPC miners use
 //   ?a=net          testnet's live numbers (slot, height, TPS, slot time, version) beside mainnet's
 //   ?a=feed         the newest proofs on testnet, each checked from its memo
-//   ?a=board&e=N    one hour's board: payout addresses with points, proofs and best zeros, and the board's hash
+//   ?a=board&e=N    one round's board (three minutes): payout addresses with points, proofs and best zeros, and its hash
+//   ?a=rounds&n=20  the last n rounds side by side, proofs per minute, the top miners (&addr= adds one address's rows)
 //   ?a=proof&sig=S  one proof, re-read from testnet in full and verified byte by byte
 //   ?a=ledger       seals and payout transfers on mainnet, signer-checked against the keeper key
 import * as F from '../assets/js/minefmt.js';
@@ -14,7 +15,13 @@ const MAINNETS = [clean(env.MAINNET_RPC), env.HELIUS_API_KEY ? `https://mainnet.
 const BROWSER_RPC = clean(env.MINE_BROWSER_RPC) || F.TESTNET;
 const BROWSER_WS = clean(env.MINE_BROWSER_WS) || BROWSER_RPC.replace(/^http/, 'ws');
 const D0 = Number(env.MINE_DIFFICULTY) || F.DIFFICULTY;
-const CA = clean(env.MINE_CA), X = clean(env.MINE_X), KEEPER = clean(env.MINE_KEEPER_PUB) || null;
+const CA = clean(env.MINE_CA), X = clean(env.MINE_X);
+// the keeper's public key: MINE_KEEPER_PUB, or the public half of MINE_KEEPER_KEY (an ed25519 secret key ends with it)
+const KEEPER = clean(env.MINE_KEEPER_PUB) || (() => {
+  const raw = clean(env.MINE_KEEPER_KEY); if (!raw) return null;
+  try { const b = raw.startsWith('[') ? Uint8Array.from(JSON.parse(raw)) : F.b58decode(raw); return b.length === 64 ? F.b58encode(b.subarray(32)) : null; } catch { return null; }
+})();
+const MIN_PAYOUT = clean(env.MINE_MIN_PAYOUT);
 const START = env.MINE_START_EPOCH ? Number(env.MINE_START_EPOCH) : null;
 const MAX_PAGES = Number(env.MINE_MAX_PAGES) || 40;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -80,7 +87,7 @@ async function signers(sigs) {
   }
   return sigs.map(s => verified.get(s) || null);
 }
-const ledger = () => cached('ledger', 45_000, async () => {
+const ledger = () => cached('ledger', 15_000, async () => {
   if (!KEEPER) return { keeper: null, seals: [], payouts: [] };
   const list = await mainnet('getSignaturesForAddress', [F.PAYOUT_TAG, { limit: 1000, commitment: 'confirmed' }]);
   const seals = [], payouts = [];
@@ -88,16 +95,16 @@ const ledger = () => cached('ledger', 45_000, async () => {
     if (s.err) continue;
     for (const text of F.memoTexts(s.memo)) {
       const seal = F.parseSeal(text), pay = seal ? null : F.parsePayout(text);
-      if (seal) seals.push({ ...seal, sig: s.signature, t: s.blockTime, slot: s.slot });
+      if (seal && seal.len === F.EPOCH) seals.push({ ...seal, sig: s.signature, t: s.blockTime, slot: s.slot });
       if (pay) payouts.push({ ...pay, sig: s.signature, t: s.blockTime, slot: s.slot });
     }
   }
-  const sealSigners = await signers(seals.slice(0, 72).map(s => s.sig));
-  const okSeals = seals.slice(0, 72).filter((s, i) => sealSigners[i] === KEEPER);
+  const sealSigners = await signers(seals.slice(0, 80).map(s => s.sig));
+  const okSeals = seals.slice(0, 80).filter((s, i) => sealSigners[i] === KEEPER);
   const paySigners = await signers(payouts.slice(0, 240).map(p => p.sig));
   const okPays = payouts.slice(0, 240).filter((p, i) => paySigners[i] === KEEPER);
   const byE = new Map();
-  for (const s of okSeals) if (!byE.has(s.e)) byE.set(s.e, s);           // newest seal per epoch wins
+  for (const s of okSeals) if (!byE.has(s.e)) byE.set(s.e, s);           // one seal per round (the keeper's lock allows one)
   return { keeper: KEEPER, seals: [...byE.values()].sort((a, b) => b.e - a.e), payouts: okPays };
 });
 async function difficulty(e) {
@@ -131,7 +138,7 @@ async function refresh() {
     } else win.list = parsed.concat(win.list);
     win.newest = fresh[0].signature;
   } else if (!win.newest) win.reachedEnd = true;
-  const keep = Date.now() / 1000 - 4 * F.EPOCH;                        // keep about four hours in memory
+  const keep = Date.now() / 1000 - (F.HISTORY + 5) * F.EPOCH;          // keep a little over an hour of rounds in memory
   if (win.list.length && win.list[win.list.length - 1].t < keep) {
     win.list = win.list.filter(p => p.t >= keep);
     const tail = win.list[win.list.length - 1];
@@ -158,9 +165,13 @@ function check(p, D) {
   p.D = D; p.ok = c;
   return c;
 }
+// the difficulty a round was mined at: its own seal's d once sealed, else the rule in minefmt.js
+async function difficultyOf(e) {
+  try { const L = await ledger(), s = L.seals.find(x => x.e === e); return s ? s.d : F.difficultyFor(e, L.seals, D0); } catch { return D0; }
+}
 async function board(e, full) {
   await scan();
-  const t0 = F.epochStart(e), t1 = t0 + F.EPOCH, D = await difficulty(e);
+  const t0 = F.epochStart(e), t1 = t0 + F.EPOCH, D = await difficultyOf(e);
   const complete = await reachBack(t0);
   const proofs = [];
   for (const p of win.list) {
@@ -169,14 +180,45 @@ async function board(e, full) {
     if (c) proofs.push({ ...c, sig: p.sig, t: p.t, slot: p.slot });
   }
   const rows = F.tally(proofs), hash = F.boardHash(e, rows);
-  const minutes = new Array(60).fill(0); for (const p of proofs) minutes[Math.min(59, Math.floor((p.t - t0) / 60))]++;
+  const slices = new Array(F.EPOCH / 10).fill(0); for (const p of proofs) slices[Math.min(slices.length - 1, Math.floor((p.t - t0) / 10))]++;   // ten-second slices
   const points = rows.reduce((a, r) => a + r.points, 0), counted = rows.reduce((a, r) => a + r.proofs, 0);
   return {
     e, start: t0, end: t1, D, now: Math.floor(Date.now() / 1000), boundary: win.newest, complete, counted, miners: rows.length, points,
     best: rows.reduce((a, r) => Math.max(a, r.best), 0), hash, next: F.retarget(D, counted),
-    rows: full ? rows : rows.slice(0, 100), minutes,
+    rows: full ? rows : rows.slice(0, 100), slices,
     recent: proofs.slice(0, 30).map(p => ({ sig: p.sig, payout: p.payout, z: p.z, points: p.points, t: p.t })),
   };
+}
+
+// ---- the last n rounds side by side (the stats and miner pages): one scan of the window, one pass per round
+async function rounds(n, addr) {
+  await scan();
+  const now = F.epochOf(Date.now() / 1000), first = now - n + 1, t0 = F.epochStart(first);
+  const complete = await reachBack(t0);
+  let seals = []; try { seals = (await ledger()).seals; } catch {}
+  const sealed = new Map(seals.map(s => [s.e, s]));
+  const perMinute = new Array(n * F.EPOCH / 60).fill(0), all = new Map(), out = [];
+  let decimals = null; try { const m = await mintInfo(); decimals = m ? m.decimals : null; } catch {}
+  const minPay = BigInt(MIN_PAYOUT || (decimals !== null ? (10n ** BigInt(decimals)).toString() : '1'));
+  for (let e = first; e <= now; e++) {
+    const s0 = sealed.get(e), D = s0 ? s0.d : F.difficultyFor(e, seals, D0), a = F.epochStart(e), b = a + F.EPOCH, proofs = [];
+    for (const p of win.list) {
+      if (p.t < a || p.t >= b) continue;
+      const c = check(p, D);
+      if (c) { proofs.push(c); perMinute[Math.min(perMinute.length - 1, Math.floor((p.t - t0) / 60))]++; }
+    }
+    const rows = F.tally(proofs), points = rows.reduce((x, r) => x + r.points, 0), counted = rows.reduce((x, r) => x + r.proofs, 0);
+    for (const r of rows) { const x = all.get(r.payout) || { payout: r.payout, points: 0, proofs: 0, best: 0, rounds: 0 }; x.points += r.points; x.proofs += r.proofs; x.best = Math.max(x.best, r.best); x.rounds++; all.set(r.payout, x); }
+    const s = sealed.get(e), item = { e, start: a, D, next: F.retarget(D, counted), counted, miners: rows.length, points, best: rows.reduce((x, r) => Math.max(x, r.best), 0), hash: F.boardHash(e, rows), open: e === now, seal: s ? { sig: s.sig, pot: s.pot, hash: s.hash, match: s.hash === F.boardHash(e, rows) } : null };
+    if (addr) {
+      const i = rows.findIndex(r => r.payout === addr);
+      item.you = i < 0 ? null : { rank: i + 1, ...rows[i] };
+      if (item.you && s && BigInt(s.pot) > 0n) { const pay = F.plan(rows, BigInt(s.pot), minPay).pays.find(x => x.payout === addr); item.you.amount = pay ? pay.amount.toString() : '0'; }
+    }
+    out.push(item);
+  }
+  const top = [...all.values()].sort((x, y) => y.points - x.points || (x.payout < y.payout ? -1 : 1)).slice(0, 10);
+  return { now, n, first, round: F.EPOCH, complete, decimals, rounds: out.reverse(), perMinute, miners: all.size, top, proofs: out.reduce((x, r) => x + r.counted, 0), points: out.reduce((x, r) => x + r.points, 0) };
 }
 
 // ---- one proof, verified in full from the raw transaction
@@ -185,7 +227,7 @@ async function proof(sig) {
   const r = await rpc(TESTNET, 'getTransaction', [sig, { encoding: 'base64', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]);
   if (!r) return { error: 'Testnet has no transaction with that signature (or it has not confirmed yet).', status: 404 };
   const raw = Buffer.from(r.transaction[0], 'base64'), tx = F.readTx(raw);
-  const e = r.blockTime ? F.epochOf(r.blockTime) : null, D = e === null ? D0 : await difficulty(e);
+  const e = r.blockTime ? F.epochOf(r.blockTime) : null, D = e === null ? D0 : await difficultyOf(e);
   const v = r.meta && r.meta.err ? { ok: false, reason: 'the transaction failed on testnet' } : F.verifyProof(tx, D);
   const memoIx = tx.ixs.find(ix => ix.program === F.MEMO);
   let text = null; try { text = memoIx ? new TextDecoder().decode(memoIx.data) : null; } catch {}
@@ -218,7 +260,7 @@ const net = () => cached('net', 8_000, async () => {
   return { at: Date.now(), testnet: shape(t), mainnet: shape(m) };
 });
 
-// the keeper wallet on mainnet: what the next hour can pay
+// the keeper wallet on mainnet: what the next round can pay
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
 const pot = () => cached('pot', 30_000, async () => {
   if (!KEEPER) return { keeper: null };
@@ -248,7 +290,7 @@ const cfg = async () => {
   const e = F.epochOf(Date.now() / 1000);
   let mint = null; try { mint = await mintInfo(); } catch {}
   return {
-    version: F.VERSION, tag: F.TAG, payoutTag: F.PAYOUT_TAG, memo: F.MEMO, system: F.SYSTEM, epoch: F.EPOCH, e,
+    version: F.VERSION, tag: F.TAG, payoutTag: F.PAYOUT_TAG, memo: F.MEMO, system: F.SYSTEM, epoch: F.EPOCH, round: F.EPOCH, history: F.HISTORY, e,
     D: await difficulty(e), D0, dMin: F.D_MIN, dMax: F.D_MAX, target: F.TARGET, cap: F.POINT_CAP, batch: F.BATCH, maxRecipients: F.MAX_RECIPIENTS,
     baseFee: F.BASE_FEE, rentFloor: F.RENT_SYSTEM, rentToken: F.RENT_TOKEN, txLimit: F.TX_LIMIT,
     rpc: BROWSER_RPC, ws: BROWSER_WS, ca: CA, decimals: mint ? mint.decimals : null, x: X, keeper: KEEPER, start: START,
@@ -267,9 +309,14 @@ const ACTIONS = {
   },
   board: async q => {
     const now = F.epochOf(Date.now() / 1000), e = q.e === undefined || q.e === '' ? now : Number(q.e);
-    if (!Number.isInteger(e) || e > now || e < now - 3) return [{ error: 'Boards are served for this hour and the three before it. Older hours are sealed on mainnet.', status: 400 }, 60];
+    if (!Number.isInteger(e) || e > now || e < now - (F.HISTORY - 1)) return [{ error: `Boards are served for this round and the ${F.HISTORY - 1} before it (one hour). Older rounds are sealed on mainnet.`, status: 400 }, 30];
     const b = await board(e, q.full === '1');
-    return [b, e === now ? 15 : b.complete ? 3600 : 60];
+    return [b, e === now ? 5 : b.complete ? 600 : 20];
+  },
+  rounds: async q => {
+    const n = Math.max(1, Math.min(F.HISTORY, Number(q.n) || F.HISTORY)), addr = q.addr ? String(q.addr).trim() : '';
+    if (addr && !F.isAddress(addr)) return [{ error: 'That is not a Solana address.', status: 400 }, 60];
+    return [await rounds(n, addr || null), 6];
   },
   proof: async q => { const p = await proof(String(q.sig || '').trim()); return [p, p.error ? 10 : 86400]; },
   ledger: async () => [await ledger(), 45],
