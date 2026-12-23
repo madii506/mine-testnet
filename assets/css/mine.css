@@ -680,3 +680,7 @@ h1.one .l1,h1.one .l2{display:inline}
 .rcpt code{font-size:13px;color:var(--ink);word-break:break-all}
 .rcpt-n{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);color:var(--faint);font-size:14px;max-width:76ch}
 .rcpt-n a{color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+.nav a.nav-rcpt{color:var(--ink);padding:8px 13px 8px 11px;margin:0 3px;border:1px solid rgba(20,241,149,.5);background:rgba(20,241,149,.09);transition:background .2s,border-color .2s}
+.nav a.nav-rcpt:hover{background:rgba(20,241,149,.18);border-color:var(--g)}
+.nav a.nav-rcpt .rico{width:13px;height:13px;color:var(--g);flex:0 0 auto}
+@media (max-width:760px){.nav a.nav-rcpt{padding:7px 10px 7px 9px;margin:0 4px}}
