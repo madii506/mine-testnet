@@ -3,6 +3,9 @@
   "functions": {
     "api/mine.js": {
       "maxDuration": 60
+    },
+    "api/keeper.js": {
+      "maxDuration": 170
     }
   },
   "headers": [
@@ -44,6 +47,12 @@
           "value": "public, max-age=300, s-maxage=600"
         }
       ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/keeper",
+      "schedule": "*/3 * * * *"
     }
   ]
 }

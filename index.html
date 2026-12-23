@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MINE</title>
-<meta name="description" content="Mine on Solana's testnet. Get paid on mainnet. Your browser hashes live testnet blockhashes, every proof lands as a real testnet transaction, and every hour the board is paid in $MINE on mainnet.">
+<meta name="description" content="Mine on Solana's testnet. Get paid on mainnet. Your browser hashes live testnet blockhashes, every proof lands as a real testnet transaction, and every three minutes the board is paid in $MINE on mainnet.">
 <meta name="theme-color" content="#5B3BE6">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/favicon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "MINE", "url": "https://mine-testnet.vercel.app/", "applicationCategory": "FinanceApplication", "operatingSystem": "Any (browser)", "description": "Mine on Solana's testnet in your browser. Every proof is a testnet transaction; every hour the board is paid in $MINE on mainnet.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "MINE", "url": "https://mine-testnet.vercel.app/", "applicationCategory": "FinanceApplication", "operatingSystem": "Any (browser)", "description": "Mine on Solana's testnet in your browser. Every proof is a testnet transaction; every three minutes the board is paid in $MINE on mainnet.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
 <meta property="og:title" content="MINE">
 <meta property="og:description" content="Mine on Solana's testnet. Get paid on mainnet.">
 <meta property="og:type" content="website">
@@ -45,20 +45,14 @@
   <span></span>
 </header>
 
-<aside class="shaft" aria-hidden="true">
-  <div class="cable"><i class="cage"><b></b></i></div>
-  <ol class="marks" id="marks"></ol>
-  <div class="depth"><span id="depthNum">0</span> m</div>
-</aside>
-<div class="shaft-m" aria-hidden="true"><i id="cageM"></i></div>
 
 <main>
 <!-- SURFACE -->
 <section class="surface" id="surface" data-level="Surface">
   <canvas id="hero" aria-hidden="true"></canvas>
   <div class="surface-copy">
-    <h1 class="split"><span class="l1">Mine on testnet.</span><span class="l2">Get paid on <em>mainnet.</em></span></h1>
-    <p class="lede rv">Your browser hashes live Solana testnet blockhashes. Every proof lands as a real testnet transaction. At the end of every hour, the board is paid in $MINE on mainnet.</p>
+    <h1 class="split one"><span class="l1">Mine on testnet.</span> <span class="l2">Get paid on <em>mainnet.</em></span></h1>
+    <p class="lede rv">Your browser hashes live Solana testnet blockhashes. Every proof lands as a real testnet transaction. Every three minutes, the board is paid in $MINE on mainnet.</p>
     <div class="cta rv">
       <a class="btn" href="#miner">Start mining <span aria-hidden="true">↓</span></a>
       <a class="txt" href="#proof">How a proof works</a>
@@ -72,7 +66,7 @@
 <!-- L1 THE ASK -->
 <section class="level" id="ask" data-level="The ask">
   <div class="wrap">
-    <p class="kicker"><b>L1</b><span class="dm"></span></p>
+    <p class="kicker"><b>L1</b></p>
     <h2 class="split">Toly asked for it.<br><em>Two days later, ORE stopped mining.</em></h2>
     <div class="ask">
       <div class="ask-date rv">
@@ -99,7 +93,7 @@
 <!-- L2 TESTNET -->
 <section class="level" id="testnet" data-level="Testnet">
   <div class="wrap">
-    <p class="kicker"><b>L2</b><span class="dm"></span></p>
+    <p class="kicker"><b>L2</b></p>
     <h2 class="split">Testnet is a real cluster.<br><em>Its SOL is free.</em></h2>
     <div class="two">
       <div class="prose">
@@ -128,7 +122,7 @@
 <!-- L3 LIVE -->
 <section class="level" id="live" data-level="Live">
   <div class="wrap">
-    <p class="kicker"><b>L3</b><span class="dm"></span></p>
+    <p class="kicker"><b>L3</b></p>
     <h2 class="split">Testnet, right now.<br><em>Every slot. Every proof.</em></h2>
     <div class="chain rv" aria-label="Testnet slots as they are produced">
       <div class="chain-k"><i class="led" id="chainLed"></i><span id="chainState">TESTNET · LIVE SLOTS</span><span id="chainRate"></span><span class="chain-g"><i></i>MINE PROOF</span></div>
@@ -146,7 +140,7 @@
       <div class="lp-row lp-th"><span>Age</span><span>Zeros</span><span>Points</span><span class="c4">Payout</span><span class="c5">Slot</span><span>Transaction</span></div>
       <div id="lpList"><p class="empty" id="lpEmpty">Waiting for the next proof to land on testnet.</p></div>
     </div>
-    <p class="more"><a href="/status">Every dependency, probed from your browser →</a><a href="/stats">Four hours of proofs, charted →</a></p>
+    <p class="more"><a href="/status">Every dependency, probed from your browser →</a><a href="/stats">The last hour of rounds, charted →</a></p>
     <div class="dec hide" id="dec" aria-live="polite">
       <div class="dec-h"><b id="decTitle">Transaction</b><span id="decMeta"></span><button class="chip" id="decClose" type="button">Close</button></div>
       <div class="dec-legend" id="decLegend"></div>
@@ -160,7 +154,7 @@
 <!-- L4 THE PROOF -->
 <section class="level" id="proof" data-level="The proof">
   <div class="wrap">
-    <p class="kicker"><b>L4</b><span class="dm"></span></p>
+    <p class="kicker"><b>L4</b></p>
     <h2 class="split">72 bytes in, one hash out.<br><em>Count the zeros.</em></h2>
     <div class="bytes rv" aria-label="The 72-byte preimage">
       <div class="seg c"><span class="n">32</span><b>challenge</b><small>the blockhash this proof's transaction is built on</small></div>
@@ -219,7 +213,7 @@
         <li><b>A testnet blockhash arrives.</b><span id="capHash">It changes every slot.</span></li>
         <li><b>Your browser rolls the nonce.</b><span id="capRate">Millions of SHA-256 a second.</span></li>
         <li><b>One hash starts with <span class="dv">28</span> zero bits.</b><span>About one in <span id="capOdds">268 million</span>. That is a proof, and it lands on testnet.</span></li>
-        <li><b>At the top of the hour, it is paid.</b><span>In $MINE, on mainnet, by points.</span></li>
+        <li><b>Three minutes later, it is paid.</b><span>In $MINE, on mainnet, by points.</span></li>
       </ol>
     </div>
   </div>
@@ -230,7 +224,7 @@
 <!-- L4 THE MINER -->
 <section class="level" id="miner" data-level="The miner">
   <div class="wrap">
-    <p class="kicker"><b>L5</b><span class="dm"></span></p>
+    <p class="kicker"><b>L5</b></p>
     <h2 class="split">Paste an address.<br><em>Start the drill.</em></h2>
     <canvas id="rain" aria-hidden="true"></canvas>
     <div class="rig">
@@ -264,7 +258,7 @@
         <div class="g"><span>Tries</span><b id="gTries">—</b></div>
         <div class="g"><span>Best</span><b id="gBest">—</b></div>
         <div class="g"><span>Proofs</span><b id="gProofs">—</b></div>
-        <div class="g"><span>Points this hour</span><b id="gPts">—</b></div>
+        <div class="g"><span>Points this round</span><b id="gPts">—</b></div>
         <div class="g"><span>Expected per proof</span><b id="gEta">—</b></div>
         <div class="g"><span>Send to confirm</span><b id="gConf">—</b></div>
         <div class="g"><span>Fees paid, lamports</span><b id="gFees">—</b></div>
@@ -302,8 +296,8 @@
 <!-- L5 THE BOARD -->
 <section class="level" id="board" data-level="The board">
   <div class="wrap">
-    <p class="kicker"><b>L6</b><span class="dm"></span></p>
-    <h2 class="split">One board per hour.<br><em>Points decide the split.</em></h2>
+    <p class="kicker"><b>L6</b></p>
+    <h2 class="split">One board every three minutes.<br><em>Points decide the split.</em></h2>
     <div class="tape" id="tape" aria-hidden="true"><div class="tape-in" id="tapeIn"></div></div>
     <div class="hour">
       <div class="hour-tabs" id="hourTabs" role="tablist"></div>
@@ -313,21 +307,21 @@
         <div><span>Proofs</span><b id="bProofs">—</b></div>
         <div><span>Miners</span><b id="bMiners">—</b></div>
         <div><span>Points</span><b id="bPoints">—</b></div>
-        <div><span>Next difficulty</span><b id="bNext">—</b></div>
+        <div><span>Difficulty in 2 rounds</span><b id="bNext">—</b></div>
       </div>
     </div>
     <div class="netrow">
       <div><span>Network hash rate</span><b id="nRate">—</b></div>
       <div><span>Proofs, last minute</span><b id="nLive">—</b></div>
       <div><span>Share of testnet's user traffic</span><b id="nShare">—</b></div>
-      <div class="hist-w"><span>Proofs per minute, this hour</span><div class="hist" id="hist"></div></div>
+      <div class="hist-w"><span>Proofs per 10 seconds, this round</span><div class="hist" id="hist"></div></div>
     </div>
     <div class="tmap" id="tmap" aria-hidden="true"></div>
     <p class="deep" id="deep"></p>
     <div class="table" id="boardTable" role="table" aria-label="Board"></div>
     <p class="bhash" id="bHash"></p>
-    <div class="rebuild"><button class="chip" id="rebuild" type="button">Rebuild this hour from testnet, in this browser</button><div class="rebuild-o" id="rebuildOut" aria-live="polite"></div></div>
-    <p class="more"><a href="/stats">The last four hours, side by side →</a></p>
+    <div class="rebuild"><button class="chip" id="rebuild" type="button">Rebuild this round from testnet, in this browser</button><div class="rebuild-o" id="rebuildOut" aria-live="polite"></div></div>
+    <p class="more"><a href="/stats">The last hour, round by round →</a></p>
   </div>
 </section>
 
@@ -336,13 +330,13 @@
 <!-- L6 THE BRIDGE -->
 <section class="level" id="bridge" data-level="No bridge">
   <div class="wrap">
-    <p class="kicker"><b>L7</b><span class="dm"></span></p>
+    <p class="kicker"><b>L7</b></p>
     <h2 class="split">There is no bridge.<br><em>There is a keeper and a public board.</em></h2>
     <div class="flow rv" aria-hidden="true">
       <svg viewBox="0 0 1000 220" id="flowSvg">
         <defs><pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="rgba(255,255,255,.35)"/></pattern></defs>
         <g class="node"><rect x="10" y="60" width="190" height="100" rx="14"/><text x="105" y="104">TESTNET</text><text class="s" x="105" y="128" id="fTestnet">proofs, every second</text></g>
-        <g class="node"><rect x="270" y="60" width="190" height="100" rx="14"/><text x="365" y="104">BOARD</text><text class="s" x="365" y="128" id="fBoard">SHA-256 of the hour</text></g>
+        <g class="node"><rect x="270" y="60" width="190" height="100" rx="14"/><text x="365" y="104">BOARD</text><text class="s" x="365" y="128" id="fBoard">SHA-256 of the round</text></g>
         <g class="node"><rect x="530" y="60" width="190" height="100" rx="14"/><text x="625" y="104">KEEPER</text><text class="s" x="625" y="128" id="fKeeper">fees in, $MINE bought</text></g>
         <g class="node hot"><rect x="790" y="60" width="200" height="100" rx="14"/><text x="890" y="104">MAINNET</text><text class="s" x="890" y="128" id="fMainnet">seal + transfers</text></g>
         <path class="wire" d="M200 110 H270"/><path class="wire" d="M460 110 H530"/><path class="wire" d="M720 110 H790"/>
@@ -353,13 +347,13 @@
       </svg>
     </div>
     <ol class="steps">
-      <li class="rv"><span>01</span><b>Read.</b> Five minutes after the hour, the keeper lists every testnet transaction that touched the MINE tag in that hour.</li>
-      <li class="rv"><span>02</span><b>Check.</b> It recomputes each SHA-256 and drops anything under the hour's difficulty. Then it re-reads a sample of every miner's transactions in full: if a memo names a different blockhash than its transaction used, that address scores nothing for the hour.</li>
-      <li class="rv"><span>03</span><b>Seal.</b> It writes the board's SHA-256, the pot and the next hour's difficulty into one memo on mainnet. The seal goes first, so a keeper that stops halfway finishes the same plan later and pays nobody twice.</li>
-      <li class="rv"><span>04</span><b>Pay.</b> It splits the pot by points and sends $MINE, six recipients per transaction, each one tagged with the hour and its part number.</li>
+      <li class="rv"><span>01</span><b>Read.</b> Every three minutes, 25 seconds after a round closes, the keeper lists every testnet transaction that touched the MINE tag in that round.</li>
+      <li class="rv"><span>02</span><b>Check.</b> It recomputes each SHA-256 and drops anything under the round's difficulty. Then it re-reads a sample of every miner's transactions in full: if a memo names a different blockhash than its transaction used, that address scores nothing for the round.</li>
+      <li class="rv"><span>03</span><b>Seal.</b> It writes the board's SHA-256, the pot and the next difficulty into one memo on mainnet. The same transaction creates the round's lock account, and Solana creates an account only once, so two keeper runs can never both seal or pay a round. The seal goes before any transfer, so a keeper that stops halfway finishes the same plan later and pays nobody twice.</li>
+      <li class="rv"><span>04</span><b>Pay.</b> It splits the pot by points and sends $MINE, six recipients per transaction, each one tagged with the round and its part number.</li>
     </ol>
     <div class="retarget rv">
-      <p><b>The difficulty retargets every hour.</b> The target is <span id="rtTarget">30,000</span> proofs an hour. If an hour brings four times that, the next hour needs two more zero bits; if it brings a quarter, two fewer. It moves at most <span id="rtStep">3</span> bits at a time and stays between <span id="rtMin">26</span> and <span id="rtMax">40</span>.</p>
+      <p><b>The difficulty retargets every round.</b> The target is <span id="rtTarget">1,500</span> proofs a round. If a round brings four times that, the round after next needs two more zero bits; if it brings a quarter, two fewer. It moves at most <span id="rtStep">3</span> bits at a time and stays between <span id="rtMin">26</span> and <span id="rtMax">40</span>.</p>
       <div class="rt-viz" id="rtViz" aria-hidden="true"></div>
     </div>
   </div>
@@ -370,8 +364,8 @@
 <!-- L7 PAYOUTS -->
 <section class="level" id="payouts" data-level="Payouts">
   <div class="wrap">
-    <p class="kicker"><b>L8</b><span class="dm"></span></p>
-    <h2 class="split">Every hour leaves a seal.<br><em>Every payout links to mainnet.</em></h2>
+    <p class="kicker"><b>L8</b></p>
+    <h2 class="split">Every round leaves a seal.<br><em>Every payout links to mainnet.</em></h2>
     <div class="pot rv" id="pot">
       <div><span>Keeper wallet</span><b id="potKeeper">—</b></div>
       <div><span>SOL waiting</span><b id="potSol">—</b></div>
@@ -380,7 +374,7 @@
     </div>
     <div class="ledger" id="ledger"></div>
     <div class="planx rv" id="planx">
-      <label>Work out this hour's payout plan for a pot of <input id="potIn" inputmode="decimal" autocomplete="off" placeholder="an amount of $MINE"></label>
+      <label>Work out this round's payout plan for a pot of <input id="potIn" inputmode="decimal" autocomplete="off" placeholder="an amount of $MINE"></label>
       <div class="planx-o" id="planOut"></div>
     </div>
     <form class="mine-check rv" id="check">
@@ -396,7 +390,7 @@
 <!-- L8 COST -->
 <section class="level" id="cost" data-level="The cost">
   <div class="wrap">
-    <p class="kicker"><b>L9</b><span class="dm"></span></p>
+    <p class="kicker"><b>L9</b></p>
     <h2 class="split">What a proof costs.<br><em>In lamports, bytes and tries.</em></h2>
     <div class="costs">
       <div class="cost rv"><span>Testnet fee per proof</span><b>5,000</b><small>lamports: one signature at the base fee. Testnet SOL is free.</small></div>
@@ -418,7 +412,7 @@
 <!-- L9 THE TOKEN -->
 <section class="level" id="token" data-level="The token">
   <div class="wrap">
-    <p class="kicker"><b>L10</b><span class="dm"></span></p>
+    <p class="kicker"><b>L10</b></p>
     <h2 class="split">The pot is $MINE.<br><em>Bought with its own fees.</em></h2>
     <div class="ca" id="ca">
       <p class="ca-wait" id="caWait"><b>The token is not live yet.</b> Its address will appear here and in the pinned post at the same moment. Anyone posting one before that is not us.</p>
@@ -432,10 +426,10 @@
       </div>
     </div>
     <ol class="steps">
-      <li class="rv"><span>01</span><b>Fees in.</b> Each hour the keeper claims the token's creator fees to its wallet.</li>
+      <li class="rv"><span>01</span><b>Fees in.</b> Every round the keeper claims the token's creator fees to its wallet.</li>
       <li class="rv"><span>02</span><b>Bought.</b> It swaps that SOL for $MINE on the open market, through Jupiter.</li>
-      <li class="rv"><span>03</span><b>Split.</b> Every $MINE in the keeper's wallet goes to that hour's board by points. A share too small to send is spread over the rest of that hour's board.</li>
-      <li class="rv"><span>04</span><b>Nothing else.</b> No presale, no team allocation from the pot, no claim button. If an hour brings no fees, it is sealed with a pot of zero.</li>
+      <li class="rv"><span>03</span><b>Split.</b> Every $MINE in the keeper's wallet goes to that round's board by points. A share too small to send is spread over the rest of that round's board.</li>
+      <li class="rv"><span>04</span><b>Nothing else.</b> No presale, no team allocation from the pot, no claim button. If a round brings no fees, it is sealed with a pot of zero.</li>
     </ol>
   </div>
 </section>
@@ -445,13 +439,13 @@
 <!-- L10 TRUST -->
 <section class="level" id="trust" data-level="What you trust">
   <div class="wrap">
-    <p class="kicker"><b>L11</b><span class="dm"></span></p>
+    <p class="kicker"><b>L11</b></p>
     <h2 class="split">What you are trusting.<br><em>And where you would see it fail.</em></h2>
     <div class="trust">
       <div class="tr head"><span>It can</span><span>So you would see</span></div>
       <div class="tr rv"><span>The keeper holds a hot key and could stop paying.</span><span>Seals stop appearing on mainnet. The board stays public, so what was owed stays public.</span></div>
       <div class="tr rv"><span>The keeper could send the wrong amounts.</span><span>The plan is deterministic: anyone can recompute it from the board and the sealed pot and compare it to the transfers.</span></div>
-      <div class="tr rv"><span>Testnet can be reset or go down.</span><span>Proofs stop landing. Hours already sealed stay on mainnet. The difficulty falls when proofs fall.</span></div>
+      <div class="tr rv"><span>Testnet can be reset or go down.</span><span>Proofs stop landing. Rounds already sealed stay on mainnet. The difficulty falls when proofs fall.</span></div>
       <div class="tr rv"><span>GPU rigs out-mine browsers.</span><span>They do, as on every proof-of-work chain. Points follow work. This page can use your own GPU too, and the format is public for anyone who wants to write a faster miner.</span></div>
       <div class="tr rv"><span>The live board is a memo check.</span><span>It is fast and light. Before paying, the keeper re-reads transactions in full and voids any address whose memo lies about its blockhash.</span></div>
       <div class="tr rv"><span>Public RPCs rate-limit.</span><span>Testnet's public endpoint allows 100 requests per 10 seconds per IP. The miner stays well under that and backs off when told to.</span></div>
@@ -464,7 +458,7 @@
 <!-- BEDROCK FAQ -->
 <section class="level bedrock" id="faq" data-level="Bedrock">
   <div class="wrap">
-    <p class="kicker"><b>BEDROCK</b><span class="dm"></span></p>
+    <p class="kicker"><b>BEDROCK</b></p>
     <h2 class="split">Questions from<br><em>the bottom of the shaft.</em></h2>
     <div class="faq">
       <details class="rv"><summary>Is this affiliated with Solana, toly or ORE?</summary><p>No. MINE is an independent project built on a public idea. It is not affiliated with, endorsed by or connected to Solana Labs, the Solana Foundation, Anza, toly or ORE.</p></details>
@@ -473,11 +467,10 @@
       <details class="rv"><summary>Can I send real SOL to the testnet key?</summary><p>Do not. Solana addresses look the same on every cluster. The testnet key lives in your browser's storage, and anything sent to it on mainnet is only as safe as that storage.</p></details>
       <details class="rv"><summary>Why is my laptop loud?</summary><p>It is hashing on every thread you gave it. Lower the threads; the miner keeps working at any count.</p></details>
       <details class="rv"><summary>Can I mine with a GPU or my own script?</summary><p>Yes. Switch on GPU in the miner (WebGPU, in Chrome and Edge): it runs a self-test against your CPU first, and every result is checked again before it is signed. Or run the command-line miner from the repository. The preimage, the memo and the transaction are documented byte for byte in the docs; a proof from a script counts exactly like a proof from this page.</p></details>
-      <details class="rv"><summary>When am I paid?</summary><p>After the hour closes. The keeper runs five minutes past each hour, seals the board, then sends the transfers. Every payout transaction links from the ledger above.</p></details>
+      <details class="rv"><summary>When am I paid?</summary><p>Every three minutes. A round closes, and about 25 seconds later the keeper seals its board and sends the transfers. Every payout transaction links from the ledger above.</p></details>
       <details class="rv"><summary>Is my payout address public?</summary><p>Yes. It is inside every proof's memo, on testnet, and on the board.</p></details>
-      <details class="rv"><summary>What if testnet goes down?</summary><p>Proofs cannot land, so nobody scores. The next hour's difficulty falls with the proof count, and mining resumes when testnet does.</p></details>
+      <details class="rv"><summary>What if testnet goes down?</summary><p>Proofs cannot land, so nobody scores. The difficulty falls with the proof count, and mining resumes when testnet does.</p></details>
     </div>
-    <a class="up" href="#top">Back to the surface <span aria-hidden="true">↑</span></a>
   </div>
 </section>
 </main>
