@@ -7,6 +7,8 @@ zero bits is sent as one testnet transaction (a 0-lamport transfer to the proofs
 keeper rebuilds the board from those transactions, seals it on mainnet and pays the pot in $MINE by points.
 The full specification is on `/docs`.
 
+Live: https://mine-testnet.vercel.app
+
 ## Layout
 
 | Path | What |
