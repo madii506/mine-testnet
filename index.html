@@ -39,6 +39,7 @@
     <a href="#proof">Proof</a>
     <a href="#board">Board</a>
     <a href="#payouts">Payouts</a>
+    <a href="#receipts">Receipts</a>
     <a href="/docs">Docs</a>
     <button class="kbtn" id="palBtn" type="button" aria-label="Open commands"><kbd>⌘K</kbd><svg class="kico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
   </nav>
@@ -246,12 +247,6 @@
           <span class="eng" id="engCpu"><i></i>CPU · <b>—</b></span>
           <button class="eng chip hide" id="engGpu" type="button" aria-pressed="false"><i></i>GPU · <b>off</b></button>
         </div>
-        <div class="key" id="keyRow">
-          <span class="tag">TESTNET KEY</span><code id="keyAddr">made when you start</code>
-          <button class="chip hide" id="keyCopy" type="button">Copy</button>
-          <a class="chip hide" id="keyLink" target="_blank" rel="noopener">Explorer ↗</a>
-          <span class="bal" id="keyBal"></span>
-        </div>
       </div>
       <div class="rig-gauges">
         <div class="g"><span>Hash rate</span><b id="gRate">—</b></div>
@@ -262,17 +257,6 @@
         <div class="g"><span>Expected per proof</span><b id="gEta">—</b></div>
         <div class="g"><span>Send to confirm</span><b id="gConf">—</b></div>
         <div class="g"><span>Fees paid, lamports</span><b id="gFees">—</b></div>
-        <div class="stream" aria-hidden="true">
-          <div class="stream-rows">
-            <div class="stream-h"><span>challenge</span><code id="sChal">—</code><i class="age"><i id="sAge"></i></i></div>
-            <div class="stream-h"><span>nonce</span><code id="sNonce">—</code></div>
-            <div class="stream-h"><span>last hash</span><code id="sHash">—</code></div>
-            <div class="stream-h"><span>best hash</span><code id="sBest">—</code></div>
-            <div class="zmeter" id="zmeter"></div>
-          </div>
-          <canvas id="bits" width="160" height="160"></canvas>
-        </div>
-        <div class="lanes" id="lanes" aria-hidden="true"></div>
       </div>
     </div>
     <div class="bench" id="bench">
@@ -387,10 +371,33 @@
 
 <div class="strata" data-rock="iron"></div>
 
-<!-- L8 COST -->
-<section class="level" id="cost" data-level="The cost">
+<!-- L9 RECEIPTS -->
+<section class="level" id="receipts" data-level="Receipts">
   <div class="wrap">
     <p class="kicker"><b>L9</b></p>
+    <h2 class="split">It ran end to end.<br><em>Every step is a transaction.</em></h2>
+    <div class="pot rv">
+      <div><span>Round</span><b>20:09–20:12<small>23 Dec 2026 · UTC</small></b></div>
+      <div><span>Proofs</span><b>43<small>one miner · difficulty 28</small></b></div>
+      <div><span>Paid</span><b>7.472459 USDC<small>to the miner's wallet</small></b></div>
+      <div><span>Close to payout</span><b>29 s<small>20:12:00 → 20:12:29</small></b></div>
+    </div>
+    <ol class="steps rcpt">
+      <li class="rv"><span>01</span><b>Mined.</b> One miner sent 43 proofs to testnet during the round. The best hash started with 32 zero bits.<div class="rl"><a href="https://explorer.solana.com/tx/3g62iiadTjJoY73eMERujhAeiY9FzFHoLqi7ggj24bAPK69hCkr3qVMv8ed5f5FHffoVH1m9YsA8RVkEVUKrgMY3?cluster=testnet" target="_blank" rel="noopener">The 32-bit proof on testnet ↗</a></div></li>
+      <li class="rv"><span>02</span><b>Counted.</b> The keeper read the round back from testnet and recomputed every hash: 134 points for one miner. Its board hash was the one this page showed, <code>9938822f…c05364a</code>.</li>
+      <li class="rv"><span>03</span><b>Sealed.</b> One memo on mainnet carries the board hash, the pot and the next difficulty, written by the keeper wallet.<div class="rl"><a href="https://solscan.io/tx/5j4yb24aZ4GQuXTKXsvJr7aB5Gwgpo6GWtKAto56uqUBBpj2A9sWB81LT8s7n15Z8117yu28TvjZg4XBLhv3bRjF" target="_blank" rel="noopener">The seal on Solscan ↗</a></div></li>
+      <li class="rv"><span>04</span><b>Paid.</b> The keeper swapped its SOL for the pot, then sent 7.472459 USDC to the miner's wallet.<div class="rl"><a href="https://solscan.io/tx/5tUuR4tcUvKdf7MHppsYfeMVgYszwpE4NjZBob9z65iRQC2jpnufafYx18FyoU6YynhrQmRE8N6oDiB8gCakQEcc" target="_blank" rel="noopener">The payout ↗</a><a href="https://solscan.io/tx/5djzhFuEKL9zQouN3K2Q4ucdBGK6EfG4ZLPibo9AK2g7PSqry3JmzJkzbiaHUk7XJGoY2C5aEocoh2NmSLJ3C5bD" target="_blank" rel="noopener">The swap ↗</a></div></li>
+    </ol>
+    <p class="rcpt-n rv">A trial run before launch: $MINE did not exist yet, so the pot was USDC, paid from a <a href="https://solscan.io/account/9pyEz2HRLXpNQE7grx7Z41eBZE2moQc2UvyM5pRAwJwR" target="_blank" rel="noopener">trial keeper wallet</a>. The same keeper code pays $MINE from launch. Testnet can reset its ledger; the mainnet transactions stay.</p>
+  </div>
+</section>
+
+<div class="strata" data-rock="copper"></div>
+
+<!-- L10 COST -->
+<section class="level" id="cost" data-level="The cost">
+  <div class="wrap">
+    <p class="kicker"><b>L10</b></p>
     <h2 class="split">What a proof costs.<br><em>In lamports, bytes and tries.</em></h2>
     <div class="costs">
       <div class="cost rv"><span>Testnet fee per proof</span><b>5,000</b><small>lamports: one signature at the base fee. Testnet SOL is free.</small></div>
@@ -409,10 +416,10 @@
 
 <div class="strata" data-rock="obsidian"></div>
 
-<!-- L9 THE TOKEN -->
+<!-- L11 THE TOKEN -->
 <section class="level" id="token" data-level="The token">
   <div class="wrap">
-    <p class="kicker"><b>L10</b></p>
+    <p class="kicker"><b>L11</b></p>
     <h2 class="split">The pot is $MINE.<br><em>Bought with its own fees.</em></h2>
     <div class="ca" id="ca">
       <p class="ca-wait" id="caWait"><b>The token is not live yet.</b> Its address will appear here and in the pinned post at the same moment. Anyone posting one before that is not us.</p>
@@ -436,10 +443,10 @@
 
 <div class="strata" data-rock="slate"></div>
 
-<!-- L10 TRUST -->
+<!-- L12 TRUST -->
 <section class="level" id="trust" data-level="What you trust">
   <div class="wrap">
-    <p class="kicker"><b>L11</b></p>
+    <p class="kicker"><b>L12</b></p>
     <h2 class="split">What you are trusting.<br><em>And where you would see it fail.</em></h2>
     <div class="trust">
       <div class="tr head"><span>It can</span><span>So you would see</span></div>
