@@ -666,7 +666,8 @@ a.toast:hover{border-color:rgba(20,241,149,.5)}
 .skip:focus{top:14px}
 /* the headline: one straight line at every width */
 .surface .surface-copy{max-width:none}
-h1.one{white-space:nowrap;font-size:min(78px,4.6vw,calc((100vw - 2 * var(--gut)) / 17.6));letter-spacing:-.04em;line-height:1}
+h1.one{white-space:nowrap;font-size:min(clamp(40px,6.6vw,100px),calc((100vw - 2 * var(--gut)) / 7.9));letter-spacing:-.045em;line-height:1}
+h1.one em{color:var(--ink)}
 h1.one .l1,h1.one .l2{display:inline}
 .surface .lede{max-width:40ch}
 .health b small{display:block;margin-top:6px;font:500 11.5px/1.2 M;letter-spacing:.04em;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
