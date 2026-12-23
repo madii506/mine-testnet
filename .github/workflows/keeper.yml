@@ -1,0 +1,39 @@
+name: keeper
+# Five minutes past every hour: read the closed hour on testnet, seal it on mainnet, pay the plan.
+# Sends nothing until the repository variable DRY is set to 0.
+on:
+  schedule:
+    - cron: '5 * * * *'
+  workflow_dispatch: {}
+concurrency:
+  group: keeper
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node scripts/keeper.mjs
+        env:
+          DRY: ${{ vars.DRY || '1' }}
+          MINE_KEEPER_KEY: ${{ secrets.MINE_KEEPER_KEY }}
+          MAINNET_RPC: ${{ secrets.MAINNET_RPC }}
+          TESTNET_RPC: ${{ vars.TESTNET_RPC }}
+          MINE_CA: ${{ vars.MINE_CA }}
+          MINE_CLAIM: ${{ vars.MINE_CLAIM }}
+          MINE_START_EPOCH: ${{ vars.MINE_START_EPOCH }}
+          MINE_DIFFICULTY: ${{ vars.MINE_DIFFICULTY }}
+          MINE_RESERVE_SOL: ${{ vars.MINE_RESERVE_SOL }}
+          MINE_MIN_PAYOUT: ${{ vars.MINE_MIN_PAYOUT }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boards-${{ github.run_id }}
+          path: out/
+          retention-days: 90
+          if-no-files-found: ignore
