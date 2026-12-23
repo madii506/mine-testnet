@@ -1,4 +1,4 @@
-// The newest pieces on the main page: palette, round visualizer, thread lanes, board treemap.
+// The newest pieces on the main page: palette, round visualizer, miner gauges, board treemap.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [w = 1400, h = 900, pre = '/home/claude/mine/shots/wk'] = process.argv.slice(2);
@@ -54,10 +54,10 @@ const key = await page.textContent('#fundAddr');
 await page.evaluate(async ([B, key]) => fetch(`${B}/dev/fund?a=${key}&sol=1`), [B, key]);
 await page.waitForFunction(() => document.querySelectorAll('.pr .st.confirmed').length >= 2, null, { timeout: 60000 });
 await page.waitForTimeout(1500);
-out.lanes = await page.$$eval('#lanes .lane', x => x.map(l => l.textContent.trim().replace(/\s+/g, ' ')));
-await page.evaluate(() => document.querySelector('#lanes').scrollIntoView({ block: 'center' }));
+out.gauges = await page.$$eval('.rig-gauges .g', x => x.map(l => l.textContent.trim().replace(/\s+/g, ' ')).slice(0, 4));
+await page.evaluate(() => document.querySelector('.rig').scrollIntoView({ block: 'center' }));
 await page.waitForTimeout(700);
-await page.screenshot({ path: `${pre}-lanes.jpg`, type: 'jpeg', quality: 82 });
+await page.screenshot({ path: `${pre}-rig.jpg`, type: 'jpeg', quality: 82 });
 await page.evaluate(() => document.querySelector('#payouts').scrollIntoView());
 await page.waitForFunction(() => document.querySelector('.toast.on'), null, { timeout: 30000 }).catch(() => {});
 await page.waitForTimeout(500);
