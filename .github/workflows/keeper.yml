@@ -1,17 +1,13 @@
-name: keeper
-# Five minutes past every hour: read the closed hour on testnet, seal it on mainnet, pay the plan.
-# Sends nothing until the repository variable DRY is set to 0.
+name: keeper rehearsal
+# The live keeper runs on Vercel every three minutes (api/keeper.js, scheduled in vercel.json).
+# This workflow only rehearses it by hand: it reads the newest closed round from testnet and prints what the
+# keeper would seal and pay. It sends nothing and needs no secret key.
 on:
-  schedule:
-    - cron: '5 * * * *'
   workflow_dispatch: {}
-concurrency:
-  group: keeper
-  cancel-in-progress: false
 jobs:
-  run:
+  dry:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,20 +16,16 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: node scripts/keeper.mjs
         env:
-          DRY: ${{ vars.DRY || '1' }}
-          MINE_KEEPER_KEY: ${{ secrets.MINE_KEEPER_KEY }}
+          DRY: '1'
+          MINE_KEEPER_PUB: ${{ vars.MINE_KEEPER_PUB }}
           MAINNET_RPC: ${{ secrets.MAINNET_RPC }}
           TESTNET_RPC: ${{ vars.TESTNET_RPC }}
           MINE_CA: ${{ vars.MINE_CA }}
-          MINE_CLAIM: ${{ vars.MINE_CLAIM }}
-          MINE_START_EPOCH: ${{ vars.MINE_START_EPOCH }}
           MINE_DIFFICULTY: ${{ vars.MINE_DIFFICULTY }}
-          MINE_RESERVE_SOL: ${{ vars.MINE_RESERVE_SOL }}
-          MINE_MIN_PAYOUT: ${{ vars.MINE_MIN_PAYOUT }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: boards-${{ github.run_id }}
+          name: rehearsal-${{ github.run_id }}
           path: out/
-          retention-days: 90
+          retention-days: 30
           if-no-files-found: ignore
