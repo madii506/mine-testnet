@@ -20,7 +20,7 @@ $('#tryBoard button').addEventListener('click', async e => {
     if (j.error) throw new Error(j.error);
     const text = F.boardText(j.e, j.rows), mine = hex(sha256(new TextEncoder().encode(text)));
     const same = mine === j.hash;
-    out.innerHTML = `Hour ${j.e} · ${j.rows.length} rows · ${j.counted} proofs<br>API hash&nbsp; ${j.hash}<br>your hash ${mine}<br><span class="${same ? 'ok' : 'no'}">${same ? 'MATCH: the board text hashes to the reported value.' : 'MISMATCH'}</span>`;
+    out.innerHTML = `Round ${j.e} (${F.roundLabel(j.e)}) · ${j.rows.length} rows · ${j.counted} proofs<br>API hash&nbsp; ${j.hash}<br>your hash ${mine}<br><span class="${same ? 'ok' : 'no'}">${same ? 'MATCH: the board text hashes to the reported value.' : 'MISMATCH'}</span>`;
   } catch (err) { out.textContent = 'The board could not be read: ' + err.message; }
   b.disabled = false;
 });
@@ -34,6 +34,8 @@ $$('[data-try]').forEach(btn => btn.addEventListener('click', async () => {
     const j = await r.json();
     if (j.rows && j.rows.length > 8) j.rows = [...j.rows.slice(0, 8), `… ${j.rows.length - 8} more`];
     if (j.proofs && j.proofs.length > 6) j.proofs = [...j.proofs.slice(0, 6), `… ${j.proofs.length - 6} more`];
+    if (j.rounds && j.rounds.length > 4) j.rounds = [...j.rounds.slice(0, 4), `… ${j.rounds.length - 4} more`];
+    if (j.perMinute) j.perMinute = j.perMinute.join(' ');
     pre.textContent = `GET /api/mine?a=${btn.dataset.try}  ${r.status} · ${Math.round(performance.now() - t0)} ms\n\n` + JSON.stringify(j, null, 2);
   } catch (err) { pre.textContent = `GET /api/mine?a=${btn.dataset.try} failed: ${err.message}`; }
 }));

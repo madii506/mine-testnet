@@ -4,7 +4,7 @@ import { sha256, hex, zeros, prover, zerosW, hexW } from './sha.js';
 import { rpc, explorer, explorerAddr } from './rpc.js';
 import { Miner } from './miner.js';
 import { wallets, onWallets, addressFrom } from './wallet.js';
-import { hero, strike, dust, dustStreak } from './scene.js';
+import { hero, strike, dust, dustStreak, dustHash } from './scene.js';
 import { rounds } from './rounds.js';
 import { treemap } from './treemap.js';
 import { palette } from './palette.js';
@@ -124,52 +124,21 @@ function navInd() {
   if (innerWidth <= 760 && (r.left < n.left || r.right > n.right)) nav.scrollTo({ left: nav.scrollLeft + r.left - n.left - 40, behavior: reduce ? 'auto' : 'smooth' });
 }
 function shaft() {
-  const levels = $$('[data-level]'), marks = $('#marks'), root = document.documentElement;
-  let max = 1, railH = 1, mH = 1, tops = [];
-  function measure() {
-    max = Math.max(1, root.scrollHeight - innerHeight);
-    railH = (marks.getBoundingClientRect().height || 1);
-    mH = $('.shaft-m').getBoundingClientRect().height - 14;
-    tops = levels.map(l => Math.min(1, Math.max(0, (l.offsetTop - 40) / max)));
-    marks.innerHTML = '';
-    levels.forEach((l, i) => {
-      const li = document.createElement('li'); li.textContent = l.dataset.level; li.style.top = `${tops[i] * 100}%`; marks.append(li);
-      const d = Math.round((tops[i] * BOTTOM) / 10) * 10, dm = $('.kicker .dm', l);
-      if (dm) { dm.dataset.d = String(i === 0 ? 0 : d); if (!dm.dataset.done) dm.textContent = i === 0 ? '0 m' : `−${fmt(d)} m`; }
-    });
-    $$('.strata').forEach(s => { const d = Math.round((Math.min(1, s.offsetTop / max) * BOTTOM) / 10) * 10; s.dataset.depth = `−${fmt(d)} m`; });
-    update();
-  }
-  let ticking = false, lastY = scrollY, swing = 0;
+  const root = document.documentElement;
+  let max = 1;
+  function measure() { max = Math.max(1, root.scrollHeight - innerHeight); update(); }
+  let ticking = false;
   function update() {
     ticking = false;
-    const v = scrollY - lastY; lastY = scrollY;
-    if (!reduce) { swing = Math.max(-14, Math.min(14, v * 0.12)); $('.cage').style.setProperty('--rot', `${swing.toFixed(1)}deg`); clearTimeout(update.t); update.t = setTimeout(() => $('.cage').style.setProperty('--rot', '0deg'), 120); }
-    const p = Math.min(1, Math.max(0, scrollY / max));
-    const c = skyAt(p);
+    const p = Math.min(1, Math.max(0, scrollY / max)), c = skyAt(p);
     root.style.setProperty('--sky', `rgb(${c[0]},${c[1]},${c[2]})`);
-    $('.cage').style.setProperty('--cy', `${p * (railH - 20)}px`);
-    $('#cageM').style.setProperty('--cy', `${p * mH}px`);
-    $('#depthNum').textContent = p < 0.002 ? '0' : `−${fmt(Math.round(p * BOTTOM))}`;
-    let on = 0; tops.forEach((t, i) => { if (p + 0.01 >= t) on = i; });
-    $$('li', marks).forEach((li, i) => li.classList.toggle('on', i === on));
+    root.style.setProperty('--deep', p.toFixed(4));
     $('.nav').classList.toggle('solid', scrollY > 40);
   }
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
   addEventListener('resize', measure);
   new ResizeObserver(() => measure()).observe(document.body);
   measure();
-  // each level's depth counts up the first time its plate is seen
-  if (!reduce) {
-    const io2 = new IntersectionObserver(es => es.forEach(e => {
-      if (!e.isIntersecting) return; io2.unobserve(e.target);
-      const dm = e.target, target = Number(dm.dataset.d || 0), t0 = performance.now(); dm.dataset.done = '1';
-      if (!target) return;
-      const tick = now => { const k = Math.min(1, (now - t0) / 1000), v = Math.round(target * (1 - (1 - k) ** 3) / 10) * 10; dm.textContent = `−${fmt(v)} m`; if (k < 1) requestAnimationFrame(tick); };
-      requestAnimationFrame(tick);
-    }), { threshold: 1 });
-    $$('.kicker .dm').forEach(d => io2.observe(d));
-  }
   // nav: mark the section in view (only in-page links)
   const links = $$('.nav a').filter(a => a.getAttribute('href').startsWith('#'));
   const targets = links.map(a => $(a.getAttribute('href'))).filter(Boolean);
@@ -327,7 +296,7 @@ function lab() {
         ['Server', v.ok ? `<span class="verdict ok">VALID · ${v.points} point${v.points > 1 ? 's' : ''}</span>` : `<span class="verdict no">NOT A PROOF</span> ${v.reason || ''}`],
         ['Transaction', `<a href="${explorer(v.sig, 'testnet')}" target="_blank" rel="noopener">${short(v.sig, 10)} ↗</a>`],
         ['Slot', `${fmt(v.slot)} · ${v.t ? new Date(v.t * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : '—'}`],
-        ['Hour', v.e === null ? '—' : `${fmt(v.e)} · difficulty ${v.D}`],
+        ['Round', v.e === null ? '—' : `${F.roundLabel(v.e)} · difficulty ${v.D}`],
         ['Signer', v.signer || '—'],
         ['Blockhash', v.blockhash || '—'],
         ['Payout', v.payout || '—'],
@@ -429,8 +398,8 @@ function minerUI() {
   function noteProof(p) {
     if (!batch) batch = { n: 0, pts: 0, best: 0, sig: null };
     batch.n++; batch.pts += p.points; batch.best = Math.max(batch.best, p.z); batch.sig = p.sig;
-    const one = batch.n === 1, hourPts = m.proofs.filter(x => x.epoch === p.epoch && x.state === 'confirmed').reduce((a, x) => a + x.points, 0);
-    toast({ key: 'proofs', kind: 'ok', title: one ? `Proof confirmed · z=${p.z} · +${p.points} point${p.points > 1 ? 's' : ''}` : `${batch.n} proofs confirmed · +${fmt(batch.pts)} points`, body: `${one ? '' : `best z=${batch.best} · `}${fmt(hourPts)} points this hour`, href: one ? `/proof?sig=${p.sig}` : '#miner' });
+    const one = batch.n === 1, roundPts = m.proofs.filter(x => x.epoch === p.epoch && x.state === 'confirmed').reduce((a, x) => a + x.points, 0);
+    toast({ key: 'proofs', kind: 'ok', title: one ? `Proof confirmed · z=${p.z} · +${p.points} point${p.points > 1 ? 's' : ''}` : `${batch.n} proofs confirmed · +${fmt(batch.pts)} points`, body: `${one ? '' : `best z=${batch.best} · `}${fmt(roundPts)} points this round`, href: one ? `/proof?sig=${p.sig}` : '#miner' });
     clearTimeout(noteProof.t); noteProof.t = setTimeout(() => { batch = null; }, 5200);
   }
   const rain = hashRain($('#rain'), m);
@@ -488,7 +457,7 @@ function minerUI() {
   // share card from your own numbers
   $('#shareBtn').addEventListener('click', async () => {
     const e = F.epochOf(Date.now() / 1000), conf = life.length ? life : m.proofs.filter(p => p.state === 'confirmed').map(p => ({ ...p, e: p.epoch }));
-    const facts = { proofs: conf.length, points: conf.filter(p => p.e === e).reduce((a, p) => a + p.points, 0), best: conf.reduce((a, p) => Math.max(a, p.z), 0), rate: fmtRate(m.rate() || S.rate).replace(/<\/?small>/g, ' '), payout: m.payout, D: m.D, hour: e };
+    const facts = { proofs: conf.length, points: conf.filter(p => p.e === e).reduce((a, p) => a + p.points, 0), best: conf.reduce((a, p) => Math.max(a, p.z), 0), rate: fmtRate(m.rate() || S.rate).replace(/<\/?small>/g, ' '), payout: m.payout, D: m.D, hour: F.roundClock(e) + ' UTC' };
     const { url } = await shareCard(facts);
     $('#shareImg').src = url; $('#shareDl').href = url; $('#share').classList.remove('hide');
     $('#shareX').href = 'https://x.com/intent/tweet?text=' + encodeURIComponent(postText({ ...facts, site: location.origin }));
@@ -554,7 +523,7 @@ function liveUI() {
   L.addEventListener('proof', e => {
     const p = e.detail; if (!p.ok) return;
     if (S.heroApi) S.heroApi.proof(p);
-    lpAdd(p); dustStreak();
+    lpAdd(p); dustStreak(); dustHash(p.hash);
     bridgePulse();
     S.feed = [{ sig: p.sig, payout: p.payout, z: p.z, points: p.points, slot: p.slot, t: Math.floor(p.t / 1000), live: true, challenge: p.challenge, nonce: p.nonce }, ...S.feed.filter(f => f.sig !== p.sig)].slice(0, 40);
     tapeView(); boardSoon();
@@ -627,16 +596,16 @@ function healthView() {
   }
   const lead = H.leaders.get(S.wsSlot); $('#hLeader').textContent = lead ? short(lead, 5) : '—'; $('#hLeader').title = lead || '';
   if (H.rtt.length) { const v = [...H.rtt].sort((a, b) => a - b); flash($('#hRtt'), `${Math.round(v[v.length >> 1])} ms`); }
-  if (H.v && !H.v.error) { $('#hVals').textContent = `${fmt(H.v.current)}${H.v.delinquent ? ` +${fmt(H.v.delinquent)} late` : ''}`; $('#hStake').textContent = `${big(H.v.stake / 1e9)} SOL`; }
+  if (H.v && !H.v.error) { $('#hVals').innerHTML = `${fmt(H.v.current)}${H.v.delinquent ? `<small>${fmt(H.v.delinquent)} late</small>` : ''}`; $('#hStake').innerHTML = `${big(H.v.stake / 1e9)}<small>SOL</small>`; }
   $('#navLed').className = 'led ' + (on ? 'on' : L.state === 'offline' ? 'off' : '');
 }
 let boardTimer = 0;
 function boardSoon() { const e = F.epochOf(Date.now() / 1000); if (S.sel !== e || boardTimer) return; boardTimer = setTimeout(() => { boardTimer = 0; loadBoard(e); }, 4000); }
 function bridgeNumbers() {
   const now = Date.now() / 1000, b = S.board[F.epochOf(now)], L = S.ledger;
-  const nextRun = (F.epochStart(F.epochOf(now) + (now % 3600 < 300 ? 0 : 1)) + 300) - now;
+  const t0 = F.epochStart(F.epochOf(now)), nextRun = (now - t0 < 25 ? t0 + 25 : t0 + F.EPOCH + 25) - now;   // the keeper reads a round 25 s after it closes
   const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  if (b) { $('#fTestnet').textContent = `${fmt(b.counted)} proofs this hour`; $('#fBoard').textContent = b.counted ? `sha256 ${b.hash.slice(0, 10)}…` : 'empty so far'; $('#tlLive').textContent = b.counted ? `This hour so far: ${fmt(b.counted)} proofs from ${fmt(b.miners)} address${b.miners === 1 ? '' : 'es'}.` : ''; }
+  if (b) { $('#fTestnet').textContent = `${fmt(b.counted)} proofs this round`; $('#fBoard').textContent = b.counted ? `sha256 ${b.hash.slice(0, 10)}…` : 'empty so far'; $('#tlLive').textContent = b.counted ? `This round so far: ${fmt(b.counted)} proofs from ${fmt(b.miners)} address${b.miners === 1 ? '' : 'es'}.` : ''; }
   $('#fKeeper').textContent = `next run in ${mmss(nextRun)}`;
   $('#potNext').textContent = mmss(nextRun);
   if (L && !L.error) $('#fMainnet').textContent = L.seals && L.seals.length ? `${fmt(L.seals.length)} seals` : 'no seals yet';
@@ -647,10 +616,10 @@ function netRow() {
   if (b) {
     const span = Math.max(30, Math.min(now, b.end) - b.start);
     flash($('#nRate'), b.counted ? fmtRate((b.counted * 2 ** b.D) / span).replace(/<\/?small>/g, ' ').trim() : '—');
-    const H = $('#hist');
-    if (H.childElementCount !== 60) H.innerHTML = Array.from({ length: 60 }, () => '<i></i>').join('');
-    const mx = Math.max(1, ...(b.minutes || [0])), cur = S.sel === F.epochOf(now) ? Math.floor((now - b.start) / 60) : 60;
-    [...H.children].forEach((i, k) => { const v = (b.minutes || [])[k] || 0; i.style.height = `${v ? 8 + (v / mx) * 92 : 4}%`; i.className = k === cur ? 'now' : v ? 'past' : ''; i.title = `${String(k).padStart(2, '0')}′ · ${v} proof${v === 1 ? '' : 's'}`; });
+    const H = $('#hist'), sl = b.slices || [], n = F.EPOCH / 10;
+    if (H.childElementCount !== n) H.innerHTML = Array.from({ length: n }, () => '<i></i>').join('');
+    const mx = Math.max(1, ...sl, 0), cur = S.sel === F.epochOf(now) ? Math.floor((now - b.start) / 10) : n;
+    [...H.children].forEach((i, k) => { const v = sl[k] || 0; i.style.height = `${v ? 8 + (v / mx) * 92 : 4}%`; i.className = k === cur ? 'now' : v ? 'past' : ''; i.title = `${k * 10}–${k * 10 + 10} s · ${v} proof${v === 1 ? '' : 's'}`; });
   }
   const L = S.live, t = S.net && S.net.testnet;
   if (L && L.state === 'live') {
@@ -687,10 +656,7 @@ async function rebuild() {
 }
 
 // ---------------------------------------------------------------- the board
-function hourLabel(e) {
-  const d = new Date(F.epochStart(e) * 1000), p = n => String(n).padStart(2, '0');
-  return `${p(d.getUTCHours())}:00–${p((d.getUTCHours() + 1) % 24)}:00 UTC`;
-}
+const hourLabel = e => F.roundLabel(e);
 function tabs() {
   const now = F.epochOf(Date.now() / 1000), box = $('#hourTabs');
   if (S.sel === null || S.sel > now || S.sel < now - 3) S.sel = now;
@@ -699,7 +665,7 @@ function tabs() {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab');
     b.setAttribute('aria-selected', String(e === S.sel));
     const bb = S.board[e], n = bb ? ` · ${fmt(bb.counted)}` : '';
-    b.textContent = (e === now ? `This hour · ${hourLabel(e)}` : hourLabel(e)) + n;
+    b.textContent = (e === now ? `This round · ${hourLabel(e)}` : hourLabel(e)) + n;
     if (!bb && e !== now && !(S.tabTried || (S.tabTried = new Set())).has(e)) { S.tabTried.add(e); get('board', `&e=${e}`).then(x => { S.board[e] = x; tabs(); }).catch(() => {}); }
     b.addEventListener('click', () => { S.sel = e; tabs(); loadBoard(e); });
     box.append(b);
@@ -715,7 +681,7 @@ function boardView() {
   $('#bNext').textContent = b ? b.next : '—';
   if (!b) { t.innerHTML = S.boardErr ? `<p class="empty">The board could not be read: ${S.boardErr}</p>` : skel(6, [0.06, 0.6, 0.12, 0.12, 0.1, 0.08]); $('#bHash').textContent = ''; $('#tmap').classList.add('off'); return; }
   if (!b.rows.length) {
-    t.innerHTML = `<p class="empty">${S.sel === now ? 'No proofs this hour yet. The first one on the board could be yours.' : 'Nobody mined in this hour.'}</p>`;
+    t.innerHTML = `<p class="empty">${S.sel === now ? 'No proofs this round yet. The first one on the board could be yours.' : 'Nobody mined in this round.'}</p>`;
   } else {
     const head = '<div class="trow th" role="row"><span>#</span><span>Payout address</span><span class="num">Points</span><span class="num">Share</span><span class="num c5">Proofs</span><span class="num c6">Best</span></div>';
     t.innerHTML = head + b.rows.map((r, i) => {
@@ -727,7 +693,7 @@ function boardView() {
   $('#tmap').classList.toggle('off', !b.rows.length);
   if (b.rows.length) treemap($('#tmap'), b.rows, { you }); else $('#tmap').innerHTML = '';
   const top = b.rows.find(r => r.best === b.best), mineIdx = you ? b.rows.findIndex(r => r.payout === you) : -1;
-  $('#deep').innerHTML = (top ? `Deepest strike ${S.sel === now ? 'so far' : 'that hour'}: <b>${b.best} zero bits</b> by ${short(top.payout, 4)}` : '') + (mineIdx >= 0 ? ` · <span class="you">you are #${mineIdx + 1} of ${fmt(b.miners)} with ${((b.rows[mineIdx].points / b.points) * 100).toFixed(2)}% of the points</span>` : '');
+  $('#deep').innerHTML = (top ? `Deepest strike ${S.sel === now ? 'so far' : 'that round'}: <b>${b.best} zero bits</b> by ${short(top.payout, 4)}` : '') + (mineIdx >= 0 ? ` · <span class="you">you are #${mineIdx + 1} of ${fmt(b.miners)} with ${((b.rows[mineIdx].points / b.points) * 100).toFixed(2)}% of the points</span>` : '');
   $('#bHash').innerHTML = `Board SHA-256 <b>${b.hash}</b>${b.complete ? '' : ' · still reading older proofs'} · <a class="txt" href="/docs#board">recompute it</a>`;
 }
 async function loadBoard(e) {
@@ -741,8 +707,9 @@ function boardClock() {
     $('#bLeft').textContent = S.sel === e ? `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : 'closed';
     if (S.lastE !== undefined && S.lastE !== e) {
       tabs(); loadBoard(e); refreshCfg();
-      const done = S.board[S.lastE];
-      toast({ key: 'hour', title: `${hourLabel(S.lastE)} closed`, body: `${done ? `${fmt(done.counted)} proofs from ${fmt(done.miners)} miners · ` : ''}the keeper seals it at five past`, href: '#board' });
+      // a note only for rounds you mined in: rounds close every three minutes
+      const mine = S.miner ? S.miner.proofs.filter(x => x.epoch === S.lastE && x.state === 'confirmed') : [];
+      if (mine.length) toast({ key: 'round', title: `Round ${F.roundClock(S.lastE)} closed · ${fmt(mine.reduce((a, x) => a + x.points, 0))} points for you`, body: `${fmt(mine.length)} proof${mine.length > 1 ? 's' : ''} · the keeper seals it in about 25 seconds`, href: '#board' });
     }
     S.lastE = e;
   }, 500);
@@ -767,21 +734,22 @@ function ledgerView() {
   const L = S.ledger, el = $('#ledger');
   if (!L) { el.innerHTML = skel(3, [0.22, 0.5, 0.28]); return; }
   if (L.error) { el.innerHTML = `<p class="empty">Mainnet could not be read: ${L.error}</p>`; return; }
-  const fmtLine = '<p class="fmt">Each seal is one memo on mainnet: <code>mine:seal e=&lt;hour&gt; proofs= miners= points= pot= d= next= board=&lt;sha256&gt;</code>, followed by transfers tagged <code>mine:payout e=&lt;hour&gt; part=k/n</code>.</p>';
-  if (!L.keeper) { el.innerHTML = '<p class="empty">No payouts yet. The keeper\'s public key is published here before the first paid hour, and every seal it writes on mainnet appears in this list.</p>' + fmtLine; return; }
-  if (!L.seals.length) { el.innerHTML = `<p class="empty">No seals yet. The keeper is <a class="txt" href="${explorerAddr(L.keeper, 'mainnet')}" target="_blank" rel="noopener">${short(L.keeper, 6)}</a>; its first seal appears here at the end of the first paid hour.</p>` + fmtLine; return; }
+  const fmtLine = '<p class="fmt">Each seal is one memo on mainnet: <code>mine:seal e=&lt;round&gt; len=180 proofs= miners= points= pot= d= next= board=&lt;sha256&gt;</code>, followed by transfers tagged <code>mine:payout e=&lt;round&gt; part=k/n</code>.</p>';
+  if (!L.keeper) { el.innerHTML = '<p class="empty">No payouts yet. The keeper\'s public key is published here before the first paid round, and every seal it writes on mainnet appears in this list.</p>' + fmtLine; return; }
+  if (!L.seals.length) { el.innerHTML = `<p class="empty">No seals yet. The keeper is <a class="txt" href="${explorerAddr(L.keeper, 'mainnet')}" target="_blank" rel="noopener">${short(L.keeper, 6)}</a>; its first seal appears here about 25 seconds after the first paid round closes.</p>` + fmtLine; return; }
   const pays = new Map(); for (const p of L.payouts) { if (!pays.has(p.e)) pays.set(p.e, []); pays.get(p.e).push(p); }
-  el.innerHTML = '<div class="lrow th"><span>Hour (UTC)</span><span>Proofs</span><span class="c3">Miners</span><span>Pot</span><span class="c5">Difficulty</span><span class="c6">Parts</span><span>Seal</span></div>' + L.seals.map(s => {
+  el.innerHTML = '<div class="lrow th"><span>Round (UTC)</span><span>Proofs</span><span class="c3">Miners</span><span>Pot</span><span class="c5">Difficulty</span><span class="c6">Parts</span><span>Seal</span></div>' + L.seals.map(s => {
     const d = new Date(F.epochStart(s.e) * 1000), parts = pays.get(s.e) || [];
     const want = parts.length ? parts[0].parts : 0;
-    return `<div class="lrow"><span>${d.toISOString().slice(5, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00</span><span>${fmt(s.proofs)}</span><span class="c3">${fmt(s.miners)}</span><span title="${s.pot} raw units">${S.cfg && S.cfg.decimals !== null && S.cfg.decimals !== undefined ? big(Number(s.pot) / 10 ** S.cfg.decimals) : big(Number(s.pot)) + ' raw'}</span><span class="c5">${s.d} → ${s.next}</span><span class="c6">${parts.length}/${want || '0'}</span><span><a href="${explorer(s.sig, 'mainnet')}" target="_blank" rel="noopener">${short(s.sig, 6)} ↗</a> <span class="hs">${s.hash.slice(0, 12)}…</span></span></div>`;
+    return `<div class="lrow"><span>${d.toISOString().slice(5, 10)} ${F.roundClock(s.e)}</span><span>${fmt(s.proofs)}</span><span class="c3">${fmt(s.miners)}</span><span title="${s.pot} raw units">${S.cfg && S.cfg.decimals !== null && S.cfg.decimals !== undefined ? big(Number(s.pot) / 10 ** S.cfg.decimals) : big(Number(s.pot)) + ' raw'}</span><span class="c5">${s.d} → ${s.next}</span><span class="c6">${parts.length}/${want || '0'}</span><span><a href="${explorer(s.sig, 'mainnet')}" target="_blank" rel="noopener">${short(s.sig, 6)} ↗</a> <span class="hs">${s.hash.slice(0, 12)}…</span></span></div>`;
   }).join('');
 }
 async function pollLedger() {
   const before = S.ledger && S.ledger.seals && S.ledger.seals.length ? S.ledger.seals[0].e : null;
   try { S.ledger = await get('ledger'); } catch (e) { S.ledger = { error: e.message }; }
   const s = S.ledger && S.ledger.seals && S.ledger.seals[0];
-  if (before !== null && s && s.e > before) toast({ key: 'seal', kind: 'main', title: `${hourLabel(s.e)} sealed on mainnet`, body: `${fmt(s.proofs)} proofs · ${fmt(s.miners)} miners · next difficulty ${s.next}`, href: explorer(s.sig, 'mainnet') });
+  const yours = s && S.miner && S.miner.proofs.some(x => x.epoch === s.e && x.state === 'confirmed');
+  if (before !== null && s && s.e > before && yours) toast({ key: 'seal', kind: 'main', title: `Round ${F.roundClock(s.e)} sealed on mainnet`, body: `you are on its board · ${fmt(s.proofs)} proofs · ${fmt(s.miners)} miners`, href: explorer(s.sig, 'mainnet') });
   ledgerView(); setTimeout(pollLedger, 60000);
 }
 async function pollPot() {
@@ -806,7 +774,7 @@ function planPreview() {
     const [w, f = ''] = v.split('.'), raw = BigInt(w) * 1000000n + BigInt((f + '000000').slice(0, 6));
     const pl = F.plan(b.rows, raw, 1000000n), parts = F.parts(pl.pays);
     const tok = x => { const s = x.toString().padStart(7, '0'); return `${Number(s.slice(0, -6)).toLocaleString('en-US')}.${s.slice(-6)}`; };
-    if (!pl.pays.length) { out.innerHTML = `<p class="muted">${b.rows.length ? 'Every share would be under one token, the minimum payout.' : 'Nobody has mined this hour yet, so there is no one to pay.'}</p>`; return; }
+    if (!pl.pays.length) { out.innerHTML = `<p class="muted">${b.rows.length ? 'Every share would be under one token, the minimum payout.' : 'Nobody has mined this round yet, so there is no one to pay.'}</p>`; return; }
     out.innerHTML = `<div class="sum"><span><b>${fmt(pl.pays.length)}</b> recipients</span><span><b>${fmt(parts.length)}</b> transaction${parts.length > 1 ? 's' : ''}</span><span>up to <b>${(pl.pays.length * F.RENT_TOKEN / 1e9).toFixed(5)}</b> SOL of rent for new token accounts</span><span>${tok(raw - pl.pays.reduce((a, p) => a + p.amount, 0n))} left for the next pot</span></div>
       <div class="prow th"><span>#</span><span>Payout</span><span>$MINE</span><span>Part</span></div>` + pl.pays.slice(0, 12).map((p, i) => `<div class="prow"><span>${i + 1}</span><span title="${p.payout}">${p.payout}</span><span>${tok(p.amount)}</span><span>${Math.floor(i / F.BATCH) + 1} of ${parts.length}</span></div>`).join('') + (pl.pays.length > 12 ? `<p class="muted">and ${fmt(pl.pays.length - 12)} more.</p>` : '');
   };
@@ -819,19 +787,17 @@ function lookup() {
     const a = $('#cAddr').value.trim(), o = $('#cOut');
     o.classList.remove('hide');
     if (!F.isAddress(a)) { o.innerHTML = '<p class="muted">That is not a Solana address.</p>'; return; }
-    o.innerHTML = '<p class="muted">Reading the last four hours…</p>';
-    const now = F.epochOf(Date.now() / 1000), rows = [];
-    for (let k = now; k >= now - 3; k--) {
-      try {
-        const b = S.board[k] && k !== now ? S.board[k] : await get('board', `&e=${k}`); S.board[k] = b;
-        const i = b.rows.findIndex(r => r.payout === a);
-        const r = i >= 0 ? b.rows[i] : null;
-        const seal = S.ledger && S.ledger.seals ? S.ledger.seals.find(s => s.e === k) : null;
-        let owed = '—';
-        if (r && seal) { const pl = F.plan(b.rows, BigInt(seal.pot)); const p = pl.pays.find(x => x.payout === a); owed = p ? `${big(Number(p.amount))} raw units` : 'under the minimum'; }
-        rows.push(`<div class="row"><span>${hourLabel(k)}</span><div>${r ? `#${i + 1} · ${fmt(r.points)} points of ${fmt(b.points)} (${((r.points / b.points) * 100).toFixed(2)}%) · ${fmt(r.proofs)} proofs · best ${r.best} bits${seal ? ` · plan: ${owed}` : k === now ? ' · hour still open' : ' · not sealed yet'}` : 'no proofs'}</div></div>`);
-      } catch (err) { rows.push(`<div class="row"><span>${hourLabel(k)}</span><div>${err.message}</div></div>`); }
-    }
+    o.innerHTML = '<p class="muted">Reading the last hour of rounds…</p>';
+    let R;
+    try { R = await get('rounds', `&n=${F.HISTORY}&addr=${a}`); } catch (err) { o.innerHTML = `<p class="muted">${err.message}</p>`; return; }
+    const dec = S.cfg && S.cfg.decimals !== null && S.cfg.decimals !== undefined ? S.cfg.decimals : null;
+    const mined = R.rounds.filter(r => r.you);
+    const rows = mined.slice(0, 8).map(r => {
+      const owed = r.you.amount !== undefined ? (r.you.amount === '0' ? 'under the minimum' : dec !== null ? `${(Number(r.you.amount) / 10 ** dec).toLocaleString('en-US', { maximumFractionDigits: 4 })} $MINE` : `${big(Number(r.you.amount))} raw`) : null;
+      return `<div class="row"><span>${F.roundLabel(r.e)}</span><div>#${r.you.rank} · ${fmt(r.you.points)} points of ${fmt(r.points)} (${((r.you.points / r.points) * 100).toFixed(2)}%) · ${fmt(r.you.proofs)} proofs · best ${r.you.best} bits${r.seal ? ` · paid: ${owed || 'nothing in the pot'}` : r.open ? ' · round still open' : ' · not sealed yet'}</div></div>`;
+    });
+    if (!mined.length) rows.push(`<div class="row"><span>Last hour</span><div>No proofs from this address in the last ${R.n} rounds.</div></div>`);
+    rows.push(`<div class="row"><span>All rounds</span><div><a class="txt" href="/miner?addr=${a}">${mined.length} of ${R.n} rounds mined · open its page</a></div></div>`);
     o.innerHTML = rows.join('');
   });
 }
@@ -925,16 +891,16 @@ function bridgePulse() {
 function commands() {
   const go = id => () => { const el = $(id); if (!el) return; if (S.lenis) S.lenis.scrollTo(el, { offset: -10, duration: 1.2 }); else el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); };
   const then = (id, fn) => () => { go(id)(); setTimeout(fn, reduce ? 50 : 900); };
-  const m = S.miner, sec = [['#ask', 'The story', 'toly asked for it'], ['#testnet', 'Testnet', 'the cluster, live numbers'], ['#live', 'Live', 'slots, leaders, proofs'], ['#proof', 'The proof', '72 bytes, the lab, 64 rounds'], ['#strike', 'The strike', 'one proof, start to payout'], ['#miner', 'The miner', 'start, threads, GPU'], ['#board', 'The board', 'this hour and the three before'], ['#bridge', 'No bridge', 'the keeper, step by step'], ['#payouts', 'Payouts', 'seals, the pot, the plan'], ['#cost', 'Costs', 'lamports, bytes, tries'], ['#token', 'The token', 'the address, the pot'], ['#trust', 'What you trust', 'and where it would fail'], ['#faq', 'Questions', 'the bottom of the shaft']];
+  const m = S.miner, sec = [['#ask', 'The story', 'toly asked for it'], ['#testnet', 'Testnet', 'the cluster, live numbers'], ['#live', 'Live', 'slots, leaders, proofs'], ['#proof', 'The proof', '72 bytes, the lab, 64 rounds'], ['#strike', 'The strike', 'one proof, start to payout'], ['#miner', 'The miner', 'start, threads, GPU'], ['#board', 'The board', 'this round and the three before'], ['#bridge', 'No bridge', 'the keeper, step by step'], ['#payouts', 'Payouts', 'seals, the pot, the plan'], ['#cost', 'Costs', 'lamports, bytes, tries'], ['#token', 'The token', 'the address, the pot'], ['#trust', 'What you trust', 'and where it would fail'], ['#faq', 'Questions', 'the bottom of the shaft']];
   const out = sec.map(([id, label, hint], i) => ({ group: 'Go to', label, hint, run: go(id), order: i }));
   out.push({ group: 'Actions', label: m && m.running ? 'Stop mining' : 'Start mining', hint: m && F.isAddress(m.payout) ? `to ${short(m.payout)}` : 'needs a payout address', key: 'M', run: then('#miner', () => $('#drill').click()), order: 20 });
   if ('gpu' in navigator) out.push({ group: 'Actions', label: m && m.gpuOn ? 'Turn the GPU off' : 'Turn the GPU on', hint: 'WebGPU, self-tested', key: 'G', run: () => $('#engGpu').click(), order: 21 });
   out.push({ group: 'Actions', label: 'Benchmark this device', hint: 'JavaScript, SIMD, GPU', run: then('#bench', () => $('#benchBtn').click()), order: 22 });
-  out.push({ group: 'Actions', label: 'Rebuild this hour from testnet', hint: 'in this browser', run: then('#board', () => $('#rebuild').click()), order: 23 });
+  out.push({ group: 'Actions', label: 'Rebuild this round from testnet', hint: 'in this browser', run: then('#board', () => $('#rebuild').click()), order: 23 });
   out.push({ group: 'Actions', label: 'Replay the latest proof', hint: 'in the lab, with its rounds', run: then('#lab', () => $('#labReplay').click()), order: 24 });
   if (m && m.hasKey()) out.push({ group: 'Actions', label: 'Copy the testnet key address', hint: short(m.address), run: () => copy(m.address, 'Testnet key address copied'), order: 25 });
   out.push({ group: 'Actions', label: 'Copy the proofs tag', hint: short(F.TAG), run: () => copy(F.TAG, 'Proofs tag copied'), order: 26 });
-  for (const [href, label, hint, i] of [['/docs', 'Docs', 'the full specification', 30], ['/stats', 'Stats', 'four hours of proofs, charted', 31], ['/status', 'Status', 'every dependency, probed', 32], ['/proof', 'Proof explorer', 'verify and decode any proof', 33], ['/miner', 'Miner lookup', 'any payout address', 34]]) out.push({ group: 'Pages', label, hint, run: () => { location.href = href; }, order: i });
+  for (const [href, label, hint, i] of [['/docs', 'Docs', 'the full specification', 30], ['/stats', 'Stats', 'the last hour, round by round', 31], ['/status', 'Status', 'every dependency, probed', 32], ['/proof', 'Proof explorer', 'verify and decode any proof', 33], ['/miner', 'Miner lookup', 'any payout address', 34]]) out.push({ group: 'Pages', label, hint, run: () => { location.href = href; }, order: i });
   return out;
 }
 async function boot() {

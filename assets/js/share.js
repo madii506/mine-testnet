@@ -22,9 +22,9 @@ export async function shareCard({ proofs, points, best, rate, payout, D, hour })
   x.font = '700 78px D'; x.fillText(`${proofs.toLocaleString('en-US')} proof${proofs === 1 ? '' : 's'}`, 72, 210);
   x.font = 'italic 78px S'; x.fillText('mined on testnet.', 72, 292);
   x.font = '600 22px M'; x.fillStyle = 'rgba(246,243,255,.78)';
-  const rows = [['BEST HASH', `${best} zero bits`], ['POINTS THIS HOUR', points.toLocaleString('en-US')], ['HASH RATE', rate], ['DIFFICULTY', String(D)]];
+  const rows = [['BEST HASH', `${best} zero bits`], ['POINTS THIS ROUND', points.toLocaleString('en-US')], ['HASH RATE', rate], ['DIFFICULTY', String(D)]];
   rows.forEach(([k, v], i) => { const yy = 400 + i * 52; x.fillStyle = 'rgba(246,243,255,.55)'; x.font = '600 17px M'; x.fillText(k, 72, yy); x.fillStyle = i === 0 ? GREEN : INK; x.font = '600 26px M'; x.fillText(v, 330, yy); });
-  x.fillStyle = 'rgba(246,243,255,.55)'; x.font = '500 17px M'; x.fillText(`paid to ${payout.slice(0, 4)}…${payout.slice(-4)} on mainnet · hour ${hour}`, 72, 630);
+  x.fillStyle = 'rgba(246,243,255,.55)'; x.font = '500 17px M'; x.fillText(`paid to ${payout.slice(0, 4)}…${payout.slice(-4)} on mainnet every three minutes · round ${hour}`, 72, 630);
   return new Promise(r => c.toBlob(b => r({ blob: b, url: URL.createObjectURL(b) }), 'image/png'));
 }
 export function postText({ proofs, best, site }) {

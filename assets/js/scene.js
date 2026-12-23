@@ -94,8 +94,9 @@ export function hero(cv) {
   const block = blockDots(150);
   function layout() {
     const { W, H, dpr } = fitCanvas(cv), m = W < 1000;
-    const s = m ? Math.min((H * 0.33) / 640, (W * 0.5) / 660) : Math.min((H * 0.52) / 640, (W * 0.3) / 660);
-    const cx = m ? W * 0.42 : W * 0.67, cy = m ? H * 0.23 : H * 0.52;
+    // desktop: the headline runs across the whole width, so the pickaxe sits lower, under it
+    const s = m ? Math.min((H * 0.33) / 640, (W * 0.5) / 660) : Math.min((H * 0.46) / 640, (W * 0.28) / 660);
+    const cx = m ? W * 0.42 : W * 0.7, cy = m ? H * 0.23 : H * 0.69;
     const pivot = { x: cx, y: cy + (640 - 320) * s };
     const tip = rot(330, 200, 0.42, s, pivot);
     G = { W, H, dpr, s, pivot, cube: { x: tip.x + 58 * s, y: tip.y + 84 * s, a: 150 * s } };
@@ -310,8 +311,18 @@ export function strike(section, cv, { onStep, getChallenge, getD, hashOf, getFou
 // ---------------------------------------------------------------- the falling dust of the shaft
 // Motes fall and drift against the scroll; stippled rock walls slide past at the edges; motes near the cursor catch
 // the light like a headlamp; every live proof drops a green streak down the shaft.
-let streakQ = null;
+let streakQ = null, hashQ = [];
 export const dustStreak = () => { if (streakQ) streakQ.push(1); };
+// real hashes for the falling hex veins: every proof that lands feeds its own digest into the background
+export const dustHash = h => { if (h && hashQ.length < 24) hashQ.push(String(h)); };
+const HEX = '0123456789abcdef';
+function glyphAtlas(px, dpr) {
+  const tints = [`rgba(${INK},1)`, '#B9A8FF', '#14F195', '#19D4C0'], w = Math.ceil(px * 0.72), h = Math.ceil(px * 1.2);
+  const c = document.createElement('canvas'); c.width = Math.round(w * 16 * dpr); c.height = Math.round(h * tints.length * dpr);
+  const x = c.getContext('2d'); x.scale(dpr, dpr); x.font = `600 ${px}px M, ui-monospace, monospace`; x.textBaseline = 'top'; x.textAlign = 'center';
+  tints.forEach((t, r) => { x.fillStyle = t; for (let i = 0; i < 16; i++) x.fillText(HEX[i], i * w + w / 2, r * h + px * 0.1); });
+  return { c, w, h, dpr };
+}
 function wallTile(w, h, seed) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d'), r = rng(seed), G = 24, grid = Array.from({ length: Math.ceil(h / G) + 2 }, () => Array.from({ length: Math.ceil(w / G) + 2 }, () => r()));
@@ -327,6 +338,7 @@ function wallTile(w, h, seed) {
 export function dust(cv) {
   const ctx = cv.getContext('2d');
   let motes = [], W = 0, H = 0, dpr = 1, last = 0, lastY = scrollY, raf = 0, on = !document.hidden, walls = null, streaks = [];
+  let veins = [], gems = [], atlas = null, lastHash = '';
   const ptr = { x: -1e4, y: -1e4 };
   streakQ = [];
   addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; }, { passive: true });
@@ -338,6 +350,24 @@ export function dust(cv) {
     motes.length = n;
     const ww = W < 700 ? 34 : W < 1240 ? 70 : 110;
     if (!walls || walls.w !== ww) walls = { w: ww, h: 1400, L: wallTile(ww, 1400, 5), R: wallTile(ww, 1400, 9) };
+    atlas = glyphAtlas(W < 700 ? 12 : 14, dpr);
+    const nv = Math.round(W / (W < 700 ? 110 : 68));
+    while (veins.length < nv) veins.push(vein(true));
+    veins.length = nv;
+    const ng = W < 700 ? 6 : 12;
+    while (gems.length < ng) gems.push(gem());
+    gems.length = ng;
+  }
+  // a vein: a column of hex characters falling with a bright head and a fading tail; its characters churn
+  function vein(any) {
+    const len = 8 + Math.floor(Math.random() * 16), src = hashQ.length ? hashQ.shift() : '';
+    const chars = Array.from({ length: len }, (_, i) => (src ? HEX.indexOf(src[i % src.length]) : Math.floor(Math.random() * 16)));
+    const col = Math.round((Math.random() * (W - 40) + 20) / (atlas ? atlas.w * 1.6 : 14));
+    return { x: col * (atlas ? atlas.w * 1.6 : 14), y: any ? Math.random() * H * 1.2 - H * 0.2 : -len * 18 - Math.random() * H * 0.4, v: 38 + Math.random() * 90, len, chars, real: !!src, a: 0.22 + Math.random() * 0.24 };
+  }
+  // a gem: a small cut crystal drifting in the dark, catching the headlamp
+  function gem() {
+    return { x: Math.random() * W, y: Math.random() * H, r: 3 + Math.random() * 6, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.5, vy: -(3 + Math.random() * 7), ph: Math.random() * 6.28, z: 0.4 + Math.random() * 0.9, t: Math.floor(Math.random() * 3) };
   }
   function mk(any) {
     return { x: Math.random() * W, y: any ? Math.random() * H : -4, v: 6 + Math.random() * 20, z: Math.random() < 0.15 ? 2 : 1 + Math.random() * 0.6, a: 0.12 + Math.random() * 0.4, ph: Math.random() * 6.28, g: 0 };
@@ -357,6 +387,36 @@ export function dust(cv) {
         ctx.drawImage(walls.L, 0, y);
         ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(walls.R, 0, y); ctx.restore();
       }
+    }
+    // hex veins: real digests when proofs have landed, random ones otherwise; heads bright, tails fading, churning
+    if (atlas) {
+      const gw = atlas.w, gh = atlas.h, step = gh * 0.92, A = atlas.c, d = atlas.dpr;
+      for (let i = 0; i < veins.length; i++) {
+        const v = veins[i];
+        v.y += v.v * dt - Math.max(-40, Math.min(40, dy)) * 0.18;
+        for (let k = 0; k < v.chars.length; k++) if (Math.random() < 0.035) v.chars[k] = Math.floor(Math.random() * 16);
+        for (let k = 0; k < v.len; k++) {
+          const yy = v.y - k * step; if (yy < -gh || yy > H) continue;
+          const head = k === 0, tint = head ? (v.real ? 2 : 0) : v.real ? 3 : 1;
+          ctx.globalAlpha = (head ? Math.min(0.9, v.a * 2.6) : v.a * (1 - k / v.len)) * (1 - depth * 0.25);
+          ctx.drawImage(A, v.chars[k] * gw * d, tint * gh * d, gw * d, gh * d, v.x, yy, gw, gh);
+        }
+        if (v.y - v.len * step > H + 10) veins[i] = vein(false);
+        else if (v.y < -H) v.y += H * 1.6;                                     // pushed far up by a jump: wrap back in
+      }
+    }
+    // gems: slow rise, slow spin, a glint when the headlamp passes
+    for (const g of gems) {
+      g.y += g.vy * dt - dy * 0.12 * g.z; g.rot += g.vr * dt; g.x += Math.sin(now / 2600 + g.ph) * 0.08;
+      if (g.y < -20) { Object.assign(g, gem(), { y: H + 20 }); } if (g.y > H + 30) g.y = -20;
+      const dx = g.x - ptr.x, dyy = g.y - ptr.y, lamp = Math.max(0, 1 - Math.sqrt(dx * dx + dyy * dyy) / 220), tw = 0.5 + 0.5 * Math.sin(now / 900 + g.ph);
+      const col = g.t === 0 ? '185,168,255' : g.t === 1 ? '25,212,192' : '20,241,149', r = g.r * (1 + lamp * 0.5);
+      ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.rot);
+      ctx.globalAlpha = 0.16 + tw * 0.14 + lamp * 0.6; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.35); ctx.lineTo(r, 0); ctx.lineTo(0, r * 1.35); ctx.lineTo(-r, 0); ctx.closePath(); ctx.stroke();
+      ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r * 1.35); ctx.lineTo(r * 0.35, 0); ctx.lineTo(0, r * 1.35); ctx.stroke();
+      if (lamp > 0.35) { ctx.globalAlpha = lamp * 0.9; ctx.fillStyle = `rgb(${INK})`; ctx.fillRect(-0.8, -r * 1.35 - 0.8, 1.6, 1.6); }
+      ctx.restore();
     }
     if (Math.random() < 0.06 + depth * 0.18) { const m = motes[Math.floor(Math.random() * motes.length)]; if (m && !m.g) m.g = 1; }
     for (const m of motes) {

@@ -7,15 +7,17 @@
 //   memo alone (getSignaturesForAddress returns memos); fetching the transaction confirms the two match. The hash is
 //     SHA-256( blockhash 32 ‖ payout 32 ‖ nonce 8 )
 //   and the proof counts when its leading zero bits reach the difficulty D.
-//   Points = 2^min(zeros − D, 8). Epochs are UTC hours. Payouts on MAINNET carry a memo and touch the payout tag.
+//   Points = 2^min(zeros − D, 8). Rounds are three minutes: round e covers unix time [180·e, 180·(e+1)).
+//   Payouts on MAINNET carry a memo and touch the payout tag.
 import { sha256, zeros, hex, unhex } from './sha.js';
 
 export const MEMO = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
 export const SYSTEM = '11111111111111111111111111111111';
 export const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
-export const VERSION = 1, DIFFICULTY = 28, POINT_CAP = 8, EPOCH = 3600, BASE_FEE = 5000, TX_LIMIT = 1232;
-export const D_MIN = 26, D_MAX = 40, TARGET = 30000, STEP = 3;   // difficulty retargets every hour toward TARGET proofs
-export const BATCH = 6, MAX_RECIPIENTS = 240;                    // payout transfers per transaction, recipients per hour
+export const VERSION = 1, DIFFICULTY = 28, POINT_CAP = 8, EPOCH = 180, BASE_FEE = 5000, TX_LIMIT = 1232;   // EPOCH: one round, in seconds
+export const D_MIN = 26, D_MAX = 40, TARGET = 1500, STEP = 3;    // difficulty retargets every round toward TARGET proofs
+export const BATCH = 6, MAX_RECIPIENTS = 240;                    // payout transfers per transaction, recipients per round
+export const HISTORY = 20;                                       // rounds the API serves boards for: the last hour
 export const RENT_SYSTEM = 890880, RENT_TOKEN = 2039280;       // rent-exempt minimums: empty system account, token account
 export const TESTNET = 'https://api.testnet.solana.com';
 
@@ -97,13 +99,18 @@ export function checkMemo(text, D = DIFFICULTY) {
   return { payout: m.payout, z, points: points(z, D), hash: hex(h), challenge: m.challenge, nonce: hex(m.nonce) };
 }
 
-// ---- epochs (UTC hours)
+// ---- rounds (three minutes each, aligned to the UTC clock: :00, :03, :06 …)
 export const epochOf = unix => Math.floor(unix / EPOCH);
 export const epochStart = e => e * EPOCH;
-export function epochLabel(e) {
-  const d = new Date(epochStart(e) * 1000);
-  return d.toISOString().slice(0, 10) + ' ' + d.toISOString().slice(11, 13) + ':00 UTC';
-}
+const hm = t => new Date(t * 1000).toISOString().slice(11, 16);
+export const roundClock = e => hm(epochStart(e));                                   // "18:03"
+export const roundLabel = e => `${hm(epochStart(e))}–${hm(epochStart(e + 1))} UTC`;  // "18:03–18:06 UTC"
+export function epochLabel(e) { return new Date(epochStart(e) * 1000).toISOString().slice(0, 10) + ' ' + roundLabel(e); }
+// The keeper's lock for a round: an empty system account at createWithSeed(keeper, lockSeed(e), System).
+// Creating it is part of the seal transaction, and Solana refuses to create an account twice,
+// so two keeper runs can never both seal (and pay) the same round.
+export const lockSeed = e => `mine:r${e}`;
+export const resumeSeed = (e, tick) => `mine:q${e}.${tick}`;
 
 // ---- transactions (legacy message, one signer)
 function cu16(n) { const o = []; do { let b = n & 0x7f; n >>= 7; if (n) b |= 0x80; o.push(b); } while (n); return Uint8Array.from(o); }
@@ -177,18 +184,21 @@ export function tally(proofs) {
   }
   return [...by.values()].sort((a, b) => b.points - a.points || (a.payout < b.payout ? -1 : 1));
 }
-export const boardText = (e, rows) => [`mine:board e=${e}`, ...rows.map(r => `${r.payout} ${r.points} ${r.proofs}`)].join('\n');
+export const boardText = (e, rows) => [`mine:board e=${e} len=${EPOCH}`, ...rows.map(r => `${r.payout} ${r.points} ${r.proofs}`)].join('\n');
 export const boardHash = (e, rows) => hex(sha256(utf8(boardText(e, rows))));
 
-// ---- difficulty: each hour's seal fixes the next hour's difficulty, like a retarget
+// ---- difficulty: each round's seal fixes the next round's difficulty, like a retarget
 export function retarget(D, proofs, target = TARGET) {
   const step = proofs > 0 ? Math.round(Math.log2(proofs / target)) : -STEP;
   return Math.max(D_MIN, Math.min(D_MAX, D + Math.max(-STEP, Math.min(STEP, step))));
 }
-// The difficulty of epoch e: the "next" of the newest seal before e, else the launch difficulty.
+// The difficulty of round e: the "next" of the newest seal for round e−2 or earlier that was already on chain when
+// round e began (seals carry their block time t), else the launch difficulty. Round e−1 is still being sealed when
+// round e starts, and e−2's seal was written a whole round earlier, so miners, the API and the keeper agree on D
+// from the first second of the round, and a seal written late (after downtime) never changes a round already begun.
 export function difficultyFor(e, seals, D0 = DIFFICULTY) {
   let best = null;
-  for (const s of seals) if (s.e < e && (!best || s.e > best.e)) best = s;
+  for (const s of seals) if (s.e <= e - 2 && (s.t === undefined || s.t === null || s.t < epochStart(e)) && (!best || s.e > best.e)) best = s;
   return best ? best.next : D0;
 }
 
@@ -216,9 +226,9 @@ export function parsePayout(text) {
   const m = /^mine:payout e=(\d+) part=(\d+)\/(\d+) board=([0-9a-f]{16})$/.exec(text);
   return m ? { e: +m[1], part: +m[2], parts: +m[3], board: m[4] } : null;
 }
-export const sealMemo = (e, s) => `mine:seal e=${e} proofs=${s.proofs} miners=${s.miners} points=${s.points} pot=${s.pot} d=${s.d} next=${s.next} board=${s.hash}`;
+export const sealMemo = (e, s) => `mine:seal e=${e} len=${EPOCH} proofs=${s.proofs} miners=${s.miners} points=${s.points} pot=${s.pot} d=${s.d} next=${s.next} board=${s.hash}`;
 export function parseSeal(text) {
-  const m = /^mine:seal e=(\d+) proofs=(\d+) miners=(\d+) points=(\d+) pot=(\d+) d=(\d+) next=(\d+) board=([0-9a-f]{64})$/.exec(text);
-  return m ? { e: +m[1], proofs: +m[2], miners: +m[3], points: +m[4], pot: m[5], d: +m[6], next: +m[7], hash: m[8] } : null;
+  const m = /^mine:seal e=(\d+)(?: len=(\d+))? proofs=(\d+) miners=(\d+) points=(\d+) pot=(\d+) d=(\d+) next=(\d+) board=([0-9a-f]{64})$/.exec(text);
+  return m ? { e: +m[1], len: m[2] ? +m[2] : 3600, proofs: +m[3], miners: +m[4], points: +m[5], pot: m[6], d: +m[7], next: +m[8], hash: m[9] } : null;
 }
 export const short = a => (a ? a.slice(0, 4) + '…' + a.slice(-4) : '');

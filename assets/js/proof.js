@@ -38,7 +38,7 @@ async function run(sig) {
     <div class="vbox ${server && server.ok ? 'ok' : 'no'}"><span>The API</span><b>${server && !server.error ? (server.ok ? 'Valid' : 'Not a proof') : 'No answer'}</b><p>${server && server.error ? server.error : 'The same check, run by the site’s server.'}</p></div>`;
   const rows = [
     ['Signature', `${sig}`], ['Slot', `${fmt(r.slot)}${r.blockTime ? ' · ' + new Date(r.blockTime * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC' : ''}`],
-    ['Hour', e === null ? '—' : `${fmt(e)} · difficulty ${D}`], ['Payout', m ? `<a href="/miner?addr=${m.payout}">${m.payout}</a>` : '—'],
+    ['Round', e === null ? '—' : `${F.roundLabel(e)} · difficulty ${D}`], ['Payout', m ? `<a href="/miner?addr=${m.payout}">${m.payout}</a>` : '—'],
     ['Testnet key', tx.signer || '—'], ['Challenge', F.b58encode(tx.blockhash)], ['Nonce', m ? hex(m.nonce) : '—'],
     ['SHA-256', v.ok ? `<span class="hx">${zeroHex(v.hash, v.z)}</span>` : '—'], ['Memo', text ? text.replace(/</g, '&lt;') : '—'],
     ['Size · fee', `${fmt(bytes.length)} bytes · ${fmt(r.meta ? r.meta.fee : null)} lamports`],

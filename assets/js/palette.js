@@ -26,7 +26,7 @@ export function palette(getCommands) {
     const q = input.value.trim();
     let cmds = getCommands();
     const extra = [];
-    if (F.isAddress(q)) extra.push({ group: 'Look up', label: `Miner ${q.slice(0, 6)}…${q.slice(-6)}`, hint: 'four hours of board rows', run: () => { location.href = `/miner?addr=${q}`; } });
+    if (F.isAddress(q)) extra.push({ group: 'Look up', label: `Miner ${q.slice(0, 6)}…${q.slice(-6)}`, hint: 'the last hour, round by round', run: () => { location.href = `/miner?addr=${q}`; } });
     if (isSig(q)) extra.push({ group: 'Look up', label: `Proof ${q.slice(0, 8)}…${q.slice(-8)}`, hint: 'verify and decode', run: () => { location.href = `/proof?sig=${q}`; } });
     items = [...extra, ...cmds.map(c => ({ ...c, s: score(q, `${c.group} ${c.label} ${c.hint || ''}`) })).filter(c => extra.length ? c.s > 0 && q.length < 30 : c.s > 0).sort((a, b) => (b.s || 0) - (a.s || 0))].slice(0, 40);
     if (!q) items.sort((a, b) => a.order - b.order);

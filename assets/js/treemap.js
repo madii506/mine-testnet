@@ -1,4 +1,4 @@
-// A squarified treemap of the hour: every payout address is a block sized by its points.
+// A squarified treemap of the round: every payout address is a block sized by its points.
 export function squarify(items, x, y, w, h) {
   const total = items.reduce((a, it) => a + it.v, 0), out = [];
   if (!total || w <= 0 || h <= 0) return out;

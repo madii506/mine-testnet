@@ -8,10 +8,10 @@ const probes = [
   { id: 'rpc', name: 'Testnet RPC', what: 'getSlot over HTTPS: blockhashes and proofs go through here', run: async c => { const s = await rpc(c.rpc, 'getSlot', [{ commitment: 'processed' }]); return `slot ${fmt(s)}`; }, warn: 1500 },
   { id: 'ws', name: 'Testnet websocket', what: 'slotSubscribe: the live slots and proofs', run: c => wsProbe(c), warn: 2500 },
   { id: 'api', name: 'MINE API', what: 'the site’s reader, cfg', run: async () => { const c = await get('cfg'); return `difficulty ${c.D}`; }, warn: 1500 },
-  { id: 'board', name: 'Board reader', what: 'this hour’s board, built from testnet', run: async () => { const b = await get('board'); return `${fmt(b.counted)} proofs this hour`; }, warn: 4000 },
+  { id: 'board', name: 'Board reader', what: 'this round’s board, built from testnet', run: async () => { const b = await get('board'); return `${fmt(b.counted)} proofs this round`; }, warn: 4000 },
   { id: 'net', name: 'Cluster numbers', what: 'testnet and mainnet: slot, TPS, release', run: async () => { const n = await get('net'); if (n.testnet.error) throw new Error(n.testnet.error); return `testnet ${n.testnet.version || ''} · mainnet ${n.mainnet.error ? 'no answer' : n.mainnet.version}`; }, warn: 3000 },
   { id: 'main', name: 'Mainnet reader', what: 'seals and payouts on mainnet', run: async () => { const l = await get('ledger'); return l.keeper ? `${fmt(l.seals.length)} seals` : 'keeper not set yet'; }, warn: 4000 },
-  { id: 'keeper', name: 'Keeper', what: 'five minutes past each hour: its newest seal should be under 70 minutes old', run: async () => keeperProbe(), warn: Infinity },
+  { id: 'keeper', name: 'Keeper', what: 'every three minutes: its newest seal should be under ten minutes old', run: async () => keeperProbe(), warn: Infinity },
   { id: 'vals', name: 'Validators', what: 'testnet’s vote accounts, summarised', run: async () => { const h = await get('health'); return `${fmt(h.current)} voting · ${fmt(h.delinquent)} late`; }, warn: 6000 },
 ];
 let cfg = null;
@@ -29,8 +29,8 @@ async function keeperProbe() {
   if (!l.keeper) { const e = new Error('not set yet'); e.idle = true; throw e; }
   if (!l.seals.length) { const e = new Error('no seals yet'); e.idle = true; throw e; }
   const newest = l.seals[0], age = Date.now() / 1000 - F.epochStart(newest.e + 1);
-  if (age > 70 * 60) { const e = new Error(`newest seal is ${Math.round(age / 60)} min old`); e.warn = true; throw e; }
-  return `hour ${fmt(newest.e)} sealed`;
+  if (age > 10 * 60) { const e = new Error(`newest seal is ${Math.round(age / 60)} min old`); e.warn = true; throw e; }
+  return `round ${F.roundClock(newest.e)} sealed`;
 }
 const box = $('#probes');
 box.innerHTML = probes.map(p => `<div class="probe" id="p-${p.id}"><div class="nm"><b>${p.name}</b><span>${p.what}</span></div><div class="ms">—</div><div class="st"><span class="pill">waiting</span></div><div class="hist2">${'<i></i>'.repeat(30)}</div></div>`).join('');
