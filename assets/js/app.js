@@ -22,7 +22,7 @@ const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (reduce) document.documentElement.classList.add('no-motion');
 const API = '/api/mine';
-const CA = 'Hic4ZED7g7f1Nv99md8hXzrmGmVxKR2YDuwWE73YAZFC';                          // the official $MINE mint (Raydium LaunchLab)
+const CA = '';                          // the official $MINE mint (Raydium LaunchLab)
 const S = { cfg: null, D: F.DIFFICULTY, net: null, netAt: 0, board: {}, sel: null, ledger: null, feed: [], lenis: null, chal: null, miner: null };
 const n0 = new Intl.NumberFormat('en-US');
 const fmt = n => (n === null || n === undefined || Number.isNaN(n) ? '—' : n0.format(n));
@@ -801,7 +801,8 @@ function dvs() {
 }
 function token() {
   const c = S.cfg || {};
-  $('#ca').classList.remove('wait');
+  $('#ca').classList.toggle('wait', !CA);
+  if (!CA) return;
   $('#caWait').classList.add('hide'); $('#caLive').classList.remove('hide');
   $('#caAddr').textContent = CA;
   if (!token.on) { token.on = true; $('#caCopy').addEventListener('click', () => copy(CA, 'Token address copied')); }
@@ -877,7 +878,6 @@ async function boot() {
   let tmT = 0;
   addEventListener('resize', () => { clearTimeout(tmT); tmT = setTimeout(() => { const b = S.board[S.sel]; if (b && b.rows.length) treemap($('#tmap'), b.rows, { you: S.miner && F.isAddress(S.miner.payout) ? S.miner.payout : null }); }, 220); });
   const pal = palette(commands); $('#palBtn').addEventListener('click', () => pal.open());
-  $('#heroCaCopy').addEventListener('click', () => copy(CA, 'Token address copied'));
   dust($('#dust'));
   S.heroApi = hero($('#hero'));
   sparks(); magnetic('.btn, .drill');
