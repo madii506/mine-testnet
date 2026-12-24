@@ -22,6 +22,7 @@ const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (reduce) document.documentElement.classList.add('no-motion');
 const API = '/api/mine';
+const CA = 'Hic4ZED7g7f1Nv99md8hXzrmGmVxKR2YDuwWE73YAZFC';                          // the official $MINE mint (Raydium LaunchLab)
 const S = { cfg: null, D: F.DIFFICULTY, net: null, netAt: 0, board: {}, sel: null, ledger: null, feed: [], lenis: null, chal: null, miner: null };
 const n0 = new Intl.NumberFormat('en-US');
 const fmt = n => (n === null || n === undefined || Number.isNaN(n) ? '—' : n0.format(n));
@@ -799,14 +800,13 @@ function dvs() {
   retargetViz(); etaView();
 }
 function token() {
-  const c = S.cfg;
-  $('#ca').classList.toggle('wait', !(c && c.ca));
-  if (!c || !c.ca) return;
+  const c = S.cfg || {};
+  $('#ca').classList.remove('wait');
   $('#caWait').classList.add('hide'); $('#caLive').classList.remove('hide');
-  $('#caAddr').textContent = c.ca;
-  $('#caCopy').addEventListener('click', () => copy(c.ca, 'Token address copied'));
-  $('#caBuy').href = `https://jup.ag/swap/SOL-${c.ca}`;
-  $('#caChart').href = `https://dexscreener.com/solana/${c.ca}`;
+  $('#caAddr').textContent = CA;
+  if (!token.on) { token.on = true; $('#caCopy').addEventListener('click', () => copy(CA, 'Token address copied')); }
+  $('#caBuy').href = `https://jup.ag/swap/SOL-${CA}`;
+  $('#caChart').href = `https://dexscreener.com/solana/${CA}`;
   if (c.x) { const x = $('#caX'); x.href = c.x.startsWith('http') ? c.x : `https://x.com/${c.x.replace(/^@/, '')}`; x.classList.remove('hide'); }
 }
 async function refreshCfg() {
@@ -877,6 +877,7 @@ async function boot() {
   let tmT = 0;
   addEventListener('resize', () => { clearTimeout(tmT); tmT = setTimeout(() => { const b = S.board[S.sel]; if (b && b.rows.length) treemap($('#tmap'), b.rows, { you: S.miner && F.isAddress(S.miner.payout) ? S.miner.payout : null }); }, 220); });
   const pal = palette(commands); $('#palBtn').addEventListener('click', () => pal.open());
+  $('#heroCaCopy').addEventListener('click', () => copy(CA, 'Token address copied'));
   dust($('#dust'));
   S.heroApi = hero($('#hero'));
   sparks(); magnetic('.btn, .drill');
