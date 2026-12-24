@@ -684,3 +684,8 @@ h1.one .l1,h1.one .l2{display:inline}
 .nav a.nav-rcpt:hover{background:rgba(20,241,149,.18);border-color:var(--g)}
 .nav a.nav-rcpt .rico{width:13px;height:13px;color:var(--g);flex:0 0 auto}
 @media (max-width:760px){.nav a.nav-rcpt{padding:7px 10px 7px 9px;margin:0 4px}}
+.hca{margin-top:22px;display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:100%;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(18,8,58,.32)}
+.hca span{font:600 11px/1 M;letter-spacing:.18em;color:var(--g)}
+.hca code{font:500 13.5px/1.35 M;color:var(--ink);word-break:break-all;min-width:0}
+.hca .chip{padding:6px 12px;font-size:12px}
+@media (max-width:640px){.hca{gap:8px;padding:8px 10px}.hca code{font-size:12px}}
